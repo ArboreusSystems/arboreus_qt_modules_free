@@ -42,8 +42,8 @@ class AEnumTranslatorMode: public QObject {
 
 			Error = -1,
 			Undefined = 0,
-			UseConfigLanguage = 1,
-			UseSystemLanguage = 2
+			UseConfigLocale = 1,
+			UseSystemLocale = 2
 		};
 		Q_ENUM(ATranslatorMode)
 };

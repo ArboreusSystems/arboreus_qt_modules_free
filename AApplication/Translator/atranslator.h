@@ -46,7 +46,8 @@ class ATranslator : public QObject {
 
 		QString mLocaleSystem(void);
 		QString mLocaleGet(void);
-		void mLocaleSet(QString inLocale);
+		bool mLocaleSet(QString inLocale);
+		bool mLocaleSetSystem(void);
 		QVariantList mLocaleList(void);
 
 	signals:

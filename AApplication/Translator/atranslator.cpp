@@ -103,23 +103,45 @@ QString ATranslator::mLocaleGet(void) {
 	Doc.
 */
 
-void ATranslator::mLocaleSet(QString inLocale) {
+bool ATranslator::mLocaleSet(QString inLocale) {
+
+	bool oOutput = false;
 
 	pLocale = mLocaleDefault();
 	if (mLocaleCheck(inLocale)) {
 		pLocale = inLocale;
 	} else {
 		_A_CRITICAL << "Wrong locale prefix";
+		return oOutput;
 	}
 
 	if (pTranslator->load(mlocaleResourceName().arg(pLocale))) {
+
 		gGuiApplication->installTranslator(pTranslator);
 		gApplicationEngine->retranslate();
 		_A_DEBUG << "Translation for" << pLocale << "loaded";
 		emit sgLocaleChanged(inLocale);
+		oOutput = true;
+		return oOutput;
+
 	} else {
 		_A_CRITICAL << "Translation for" << pLocale << "not loaded";
 	}
+
+	return oOutput;
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+bool ATranslator::mLocaleSetSystem(void) {
+
+	return mLocaleSet(mLocaleSystem());
 }
 
 
