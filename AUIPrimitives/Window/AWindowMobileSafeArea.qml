@@ -42,10 +42,7 @@ Window {
 
 	onVisibilityChanged: {
 
-		if (Qt.platform.os === "android") {
-			oRoot.visibility = Window.Windowed;
-			oRoot.mResize();
-		}
+		if (Qt.platform.os === "android") oRoot.mResize();
 	}
 
 	Item {
