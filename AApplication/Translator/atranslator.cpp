@@ -74,6 +74,22 @@ void ATranslator::mInit(AApplicationConfig* inConfig) {
 	Doc.
 */
 
+QString ATranslator::mLocaleSystem(void) {
+
+	return QLocale::languageToCode(
+		QLocale::system().language(),
+		QLocale::ISO639Alpha2
+	);
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
 QString ATranslator::mLocaleGet(void) {
 
 	return pLocale;

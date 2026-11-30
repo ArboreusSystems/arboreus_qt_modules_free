@@ -12,6 +12,7 @@
 	\endlist
 */
 // ----------------------------------------------------------
+
 #ifndef AAPPLICATIONHEARTBEAT_H
 #define AAPPLICATIONHEARTBEAT_H
 

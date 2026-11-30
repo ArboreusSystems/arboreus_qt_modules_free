@@ -27,7 +27,7 @@ using namespace ARB;
 	Doc.
 */
 
-ATemplatesMetatypes::ATemplatesMetatypes(QObject* parent) : QObject{parent} {}
+ATemplatesMetatypes::ATemplatesMetatypes(QObject* parent) : QObject(parent) {}
 
 
 // -----------

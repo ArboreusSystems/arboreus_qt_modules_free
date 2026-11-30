@@ -12,6 +12,7 @@
 	\endlist
 */
 // ----------------------------------------------------------
+
 #ifndef ATRANSLATOR_H
 #define ATRANSLATOR_H
 
@@ -43,6 +44,7 @@ class ATranslator : public QObject {
 
 	public slots:
 
+		QString mLocaleSystem(void);
 		QString mLocaleGet(void);
 		void mLocaleSet(QString inLocale);
 		QVariantList mLocaleList(void);

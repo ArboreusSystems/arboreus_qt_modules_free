@@ -29,6 +29,7 @@
 #include <aapplicationconfig.h>
 #include <aapplicationservice.h>
 #include <aapplicationheartbeat.h>
+#include <aapplicationmetatypes.h>
 #include <atranslator.h>
 #include <apath.h>
 

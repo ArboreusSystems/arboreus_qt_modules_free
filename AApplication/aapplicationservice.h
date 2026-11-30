@@ -12,6 +12,7 @@
 	\endlist
 */
 // ----------------------------------------------------------
+
 #ifndef AAPPLICATIONSERVICE_H
 #define AAPPLICATIONSERVICE_H
 

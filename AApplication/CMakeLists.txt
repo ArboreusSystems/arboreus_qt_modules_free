@@ -51,6 +51,8 @@ set(${A_PREFIX}_SOURCES_HEADERS
 	aapplication.h
 	aapplicationconfig.h
 	aapplicationservice.h
+	aapplicationmetatypes.h
+	Enums/aenumstranslatormode.h
 	Heartbeat/aapplicationheartbeat.h
 	Translator/atranslator.h
 	Path/apath.h
@@ -60,6 +62,7 @@ set(${A_PREFIX}_SOURCES_CPP
 	${${A_PREFIX}_SOURCES_CPP}
 	aapplication.cpp
 	aapplicationservice.cpp
+	aapplicationmetatypes.cpp
 	Heartbeat/aapplicationheartbeat.cpp
 	Translator/atranslator.cpp
 	Path/apath.cpp
@@ -102,10 +105,10 @@ set(${A_PREFIX}_SOURCES
 set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
 	${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
 	${${A_PREFIX}_DIR_ROOT}
+	${${A_PREFIX}_DIR_ROOT}/Enums
 	${${A_PREFIX}_DIR_ROOT}/Heartbeat
-	${${A_PREFIX}_DIR_ROOT}/Constants
-	${${A_PREFIX}_DIR_ROOT}/Translator
 	${${A_PREFIX}_DIR_ROOT}/Path
+	${${A_PREFIX}_DIR_ROOT}/Translator
 )
 
 
