@@ -17,6 +17,15 @@
 	used from different threads, one object must not be modified
 	concurrently.
 
+	Store compliance (App Store / Mac App Store / Google Play): only
+	public, documented APIs are used: POSIX (mmap, mprotect, mlock,
+	madvise, setrlimit, pthread_atfork, arc4random_buf), sysctl(KERN_PROC)
+	for debugger detection (Apple Technical Q&A QA1361), prctl on Android,
+	and ptrace(PT_DENY_ATTACH) on macOS only. No dlsym(), no private
+	symbols, no raw syscalls. None of these is an Apple "required reason"
+	API, so this code needs no privacy-manifest entry of its own.
+	Page size is read at runtime, so 16 KB-page Android devices work.
+
 	\list
 	\li @notice Template file classes/file.h
 	\li @copyright Arboreus (http://arboreus.systems)
@@ -251,6 +260,12 @@ bool APrivateBuffer::mIsSecureHeap(void) const noexcept {
 // -----------
 /*!
 	\fn bool APrivateBuffer::mDisableCoreDumps(void) noexcept
+
+	Sets RLIMIT_CORE to 0. On Linux / Android it also clears the
+	"dumpable" flag (PR_SET_DUMPABLE 0), which disables core dumps
+	regardless of RLIMIT_CORE and blocks ptrace() attach and
+	/proc/<pid>/mem reads from other non-root processes of the same uid.
+	Returns true only if every step succeeded.
 */
 
 bool APrivateBuffer::mDisableCoreDumps(void) noexcept {
@@ -258,7 +273,127 @@ bool APrivateBuffer::mDisableCoreDumps(void) noexcept {
 	rlimit oLimit;
 	oLimit.rlim_cur = 0;
 	oLimit.rlim_max = 0;
-	return ::setrlimit(RLIMIT_CORE,&oLimit) == 0;
+	bool oResult = ::setrlimit(RLIMIT_CORE,&oLimit) == 0;
+
+#if defined(__linux__)
+	oResult = ::prctl(PR_SET_DUMPABLE,0,0,0,0) == 0 && oResult;
+#endif
+
+	return oResult;
+}
+
+
+// -----------
+/*!
+	\fn bool APrivateBuffer::mDenyDebuggerAttach(void) noexcept
+
+	Defence in depth against debugger attachment by a non-root attacker.
+	Call it in release builds only: it stops your own debugger as well.
+	\list
+	\li Linux / Android: PR_SET_DUMPABLE 0 (public NDK API, allowed by
+		the app seccomp filter; Google Play compliant).
+	\li macOS: ptrace(PT_DENY_ATTACH) from the public macOS SDK header
+		(Mac App Store compliant); an attaching debugger makes the
+		process exit.
+	\li iOS / iPadOS / Mac Catalyst: no-op, returns false. ptrace() is
+		not public API there (App Store Review Guideline 2.5.1), and
+		App Store builds are signed without get-task-allow, so the
+		system already refuses debuggers on non-jailbroken devices.
+		Use mIsDebuggerAttached() (public sysctl) + mWipeAll() instead.
+	\endlist
+	Root / jailbreak / patched binaries can bypass all of this.
+	Returns true if a protection was applied.
+*/
+
+bool APrivateBuffer::mDenyDebuggerAttach(void) noexcept {
+
+#if defined(__linux__)
+	return ::prctl(PR_SET_DUMPABLE,0,0,0,0) == 0;
+#elif defined(ARB_PRIVATE_BUFFER_MACOS)
+	return ::ptrace(PT_DENY_ATTACH,0,nullptr,0) == 0;
+#else
+	return false;
+#endif
+}
+
+
+// -----------
+/*!
+	\fn bool APrivateBuffer::mIsDebuggerAttached(void) noexcept
+
+	True if a debugger / tracer (gdb, lldb, strace, Frida in ptrace
+	mode, ...) is attached right now.
+	Linux / Android: TracerPid in /proc/self/status.
+	iOS / macOS: P_TRACED from sysctl(KERN_PROC_PID).
+	Typical use: mWipeAll() and refuse to continue when it returns true.
+	A root attacker can hide a tracer; treat a false result as
+	"no evidence", not as proof.
+*/
+
+bool APrivateBuffer::mIsDebuggerAttached(void) noexcept {
+
+#if defined(__linux__)
+
+	const int oFile = ::open("/proc/self/status",O_RDONLY|O_CLOEXEC);
+	if (oFile < 0) return false;
+	char oText[4096];
+	qsizetype oLength = 0;
+	while (oLength < qsizetype(sizeof(oText)) - 1) {
+		const ssize_t oRead = ::read(oFile,oText + oLength,sizeof(oText) - 1 - size_t(oLength));
+		if (oRead <= 0) break;
+		oLength += oRead;
+	}
+	::close(oFile);
+	oText[oLength] = '\0';
+
+	const char* oField = std::strstr(oText,"TracerPid:");
+	if (!oField) return false;
+	oField += sizeof("TracerPid:") - 1;
+	while (*oField == ' ' || *oField == '\t') ++oField;
+	return *oField >= '1' && *oField <= '9';
+
+#elif defined(__APPLE__)
+
+	int oName[4] = {CTL_KERN,KERN_PROC,KERN_PROC_PID,int(::getpid())};
+	kinfo_proc oInfo;
+	std::memset(&oInfo,0,sizeof(oInfo));
+	size_t oSize = sizeof(oInfo);
+	if (::sysctl(oName,4,&oInfo,&oSize,nullptr,0) != 0) return false;
+	return (oInfo.kp_proc.p_flag & P_TRACED) != 0;
+
+#else
+
+	return false;
+
+#endif
+}
+
+
+// -----------
+/*!
+	\fn qsizetype APrivateBuffer::mWipeAll(void) noexcept
+
+	Emergency wipe of every secret in the process; see
+	APrivateBufferStorage::mWipeAll(). Returns the number of storages wiped.
+*/
+
+qsizetype APrivateBuffer::mWipeAll(void) noexcept {
+
+	return APrivateBufferStorage::mWipeAll();
+}
+
+
+// -----------
+/*!
+	\fn bool APrivateBuffer::mIsIntact(void) const noexcept
+
+	False if the storage canary was overwritten (memory corruption or
+	tampering). A null buffer is intact.
+*/
+
+bool APrivateBuffer::mIsIntact(void) const noexcept {
+
+	return !pStorageData || pStorageData->mIsIntact();
 }
 
 
@@ -288,6 +423,9 @@ QByteArrayView APrivateBuffer::mView(void) const noexcept {
 /*!
 	\fn QByteArray APrivateBuffer::mToByteArray(void) const
 
+	Committed UTF-8 bytes only: a pending high surrogate has no valid
+	UTF-8 form and is not included (same as mView()).
+
 	Note: the result lives in ordinary memory; wipe it with mWipe().
 */
 
@@ -301,19 +439,28 @@ QByteArray APrivateBuffer::mToByteArray(void) const {
 /*!
 	\fn QString APrivateBuffer::mToQString(void) const
 
+	A pending high surrogate is appended as the raw QChar, so the result
+	matches mSymbolCount() / mIsEmpty(), and appending it to another
+	buffer with mAppend(QStringView) keeps it pending again.
+
 	Note: the result lives in ordinary memory; wipe it with mWipe().
 */
 
 QString APrivateBuffer::mToQString(void) const {
 
-	if (mSize() == 0) return {};
+	const qsizetype oPending = pPendingHighSurrogate ? 1 : 0;
+	if (mSize() == 0 && !oPending) return {};
 
-	QString oOutput(mSize(),Qt::Uninitialized);
+	QString oOutput(mSize() + oPending,Qt::Uninitialized);
+	QChar* oEnd = oOutput.data();
 
-	QStringDecoder oDecoder(QStringDecoder::Utf8,QStringDecoder::Flag::Stateless);
-	QChar* oDecodedSymbols = oDecoder.appendToBuffer(oOutput.data(),mView());
-	oOutput.truncate(oDecodedSymbols - oOutput.constData());
+	if (mSize() > 0) {
+		QStringDecoder oDecoder(QStringDecoder::Utf8,QStringDecoder::Flag::Stateless);
+		oEnd = oDecoder.appendToBuffer(oEnd,mView());
+	}
+	if (oPending) *oEnd++ = QChar(pPendingHighSurrogate);
 
+	oOutput.truncate(oEnd - oOutput.constData());
 	return oOutput;
 }
 
@@ -561,6 +708,67 @@ qsizetype APrivateBuffer::mPopBack(qsizetype inCount) {
 
 // -----------
 /*!
+	\fn bool APrivateBuffer::mInsertUtf8At(qsizetype inByteOffset,QByteArrayView inBytes)
+
+	Inserts \a inBytes (UTF-8, not validated) at byte offset
+	\a inByteOffset, e.g. at a text cursor. Detaches first if the
+	storage is shared and grows like mAppend(). The pending high
+	surrogate (if any) is not affected.
+	Returns false if the offset is out of range.
+	Inserting bytes taken from this buffer itself is supported.
+*/
+
+bool APrivateBuffer::mInsertUtf8At(qsizetype inByteOffset,QByteArrayView inBytes) {
+
+	const qsizetype oSize = mSize();
+	if (inByteOffset < 0 || inByteOffset > oSize) return false;
+	if (inBytes.isEmpty()) return true;
+
+	if (pStorageData && mOverlaps(inBytes.data(),pStorageData->mConstData(),pStorageData->mSize())) {
+		APrivateBuffer oCopy;
+		oCopy.mAppend(inBytes);
+		return mInsertUtf8At(inByteOffset,oCopy.mView());
+	}
+
+	const qsizetype oCount = inBytes.size();
+	mPrepareAppend(oCount);
+
+	char* oData = pStorageData->mData();
+	std::memmove(oData + inByteOffset + oCount,oData + inByteOffset,size_t(oSize - inByteOffset));
+	std::memcpy(oData + inByteOffset,inBytes.data(),size_t(oCount));
+	pStorageData->mSizeSet(oSize + oCount);
+
+	return true;
+}
+
+
+// -----------
+/*!
+	\fn qsizetype APrivateBuffer::mEraseRange(qsizetype inByteOffset,qsizetype inByteCount)
+
+	Removes up to \a inByteCount bytes starting at \a inByteOffset
+	(the caller keeps UTF-8 boundaries). Detaches first if shared.
+	The vacated tail is cleansed (mSizeSet()). Returns bytes removed.
+*/
+
+qsizetype APrivateBuffer::mEraseRange(qsizetype inByteOffset,qsizetype inByteCount) {
+
+	const qsizetype oSize = mSize();
+	if (inByteOffset < 0 || inByteOffset >= oSize || inByteCount <= 0) return 0;
+
+	const qsizetype oCount = std::min(inByteCount,oSize - inByteOffset);
+	if (pStorageData.use_count() > 1) mDetach(mCapacity(),oSize);
+
+	char* oData = pStorageData->mData();
+	std::memmove(oData + inByteOffset,oData + inByteOffset + oCount,size_t(oSize - inByteOffset - oCount));
+	pStorageData->mSizeSet(oSize - oCount);
+
+	return oCount;
+}
+
+
+// -----------
+/*!
 	\fn void APrivateBuffer::mWipe(QByteArray& inBytes)
 
 	Cleanses the whole allocation (incl. spare capacity) and empties it.
@@ -601,6 +809,45 @@ void APrivateBuffer::mWipe(QString& inText) {
 		APrivateBufferStorage::mZeroing(oData,size_t(oCapacity) * sizeof(QChar));
 	}
 	inText = QString();
+}
+
+
+// -----------
+/*!
+	\fn bool APrivateBuffer::mDebuggerDetected(void)
+
+	Doc.
+*/
+
+bool APrivateBuffer::mIsDebuggerDetected(void) {
+
+	if (APrivateBuffer::mIsDebuggerAttached()) return true;
+#if defined(Q_OS_ANDROID)
+	if (QJniObject::callStaticMethod<jboolean>("android/os/Debug","isDebuggerConnected")) return true;
+#endif
+	return false;
+}
+
+
+// -----------
+/*!
+	\fn bool APrivateBuffer::mDebuggerDetected(void)
+
+	Doc.
+*/
+
+bool APrivateBuffer::mSelfTest(void) {
+
+	try {
+		APrivateBuffer oProbe;
+		oProbe.mReserve(64);
+		oProbe.mAppend(QStringView(u"probe"));
+		const bool oOk = oProbe.mIsIntact() && oProbe.mSymbolCount() == 5;
+		oProbe.mClear();
+		return oOk;
+	} catch (const std::bad_alloc&) {
+		return false;
+	}
 }
 
 
@@ -692,6 +939,7 @@ void APrivateBuffer::mFlushPendingSurrogate(void) {
 	char oBytes[4];
 	const qsizetype oLength = mEncodeUtf8(pReplacementCharacter,oBytes);
 	mAppendRaw(oBytes,oLength);
+	APrivateBufferStorage::mZeroing(oBytes,sizeof(oBytes));
 	APrivateBufferStorage::mZeroing(&pPendingHighSurrogate,sizeof(pPendingHighSurrogate));
 }
 

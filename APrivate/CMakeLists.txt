@@ -136,7 +136,8 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Core CorePrivate)
 
 qt_standard_project_setup(REQUIRES 6.8)
-qt_add_library(${A_NAME_TARGET} STATIC ${${A_PREFIX}_SOURCES})
+qt_add_library(${A_NAME_TARGET} STATIC ${${A_PREFIX}_SOURCES}
+	Buffer/aprivatebufferdatamodels.h)
 
 target_link_libraries(${A_NAME_TARGET}
 	PRIVATE

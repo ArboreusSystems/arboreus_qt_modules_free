@@ -57,6 +57,10 @@ class APrivateBuffer {
 		bool mIsLocked(void) const noexcept;
 		bool mIsSecureHeap(void) const noexcept;
 		static bool mDisableCoreDumps(void) noexcept;
+		static bool mDenyDebuggerAttach(void) noexcept;
+		static bool mIsDebuggerAttached(void) noexcept;
+		static qsizetype mWipeAll(void) noexcept;
+		bool mIsIntact(void) const noexcept;
 		const char* mConstData(void) const noexcept;
 		QByteArrayView mView(void) const noexcept;
 		QByteArray mToByteArray(void) const;
@@ -73,9 +77,13 @@ class APrivateBuffer {
 		void mAppend(QByteArrayView inBytes);
 		void mAppend(const APrivateBuffer& inOther);
 		qsizetype mPopBack(qsizetype inCount = 1);
+		bool mInsertUtf8At(qsizetype inByteOffset,QByteArrayView inBytes);
+		qsizetype mEraseRange(qsizetype inByteOffset,qsizetype inByteCount);
 
 		static void mWipe(QByteArray& inBytes);
 		static void mWipe(QString& inText);
+		static bool mIsDebuggerDetected(void);
+		static bool mSelfTest(void);
 
 	private:
 
