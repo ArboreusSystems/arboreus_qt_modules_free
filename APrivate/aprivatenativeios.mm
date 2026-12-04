@@ -30,6 +30,8 @@ using namespace ARB;
 // Global variables
 APrivateNativeIOSHandler* gAPrivateNativeIOSHandler = nullptr;
 APrivateNativeIOS* gASPrivateNativeIOS = nullptr;
+UITextField* gAPrivateSecureField = nil;
+UIWindow* gAPrivateSecureWindow = nil;
 
 // Class definitions
 @implementation APrivateNativeIOSHandler
@@ -136,6 +138,80 @@ APrivateNativeIOS* gASPrivateNativeIOS = nullptr;
 	}
 }
 
+-(void) mBlockScreenshot:(BOOL)inValue {
+
+	if (inValue) {
+
+		dispatch_async(dispatch_get_main_queue(), ^{
+
+			BOOL shouldBlock = inValue && [self pAction];
+
+			if (shouldBlock) {
+
+				UIWindow* oWindow = [self mActiveWindow];
+				if (!oWindow || !oWindow.layer.superlayer) return;
+				if (gAPrivateSecureField && gAPrivateSecureWindow == oWindow) return;
+
+				if (gAPrivateSecureField) [self mRemoveSecureField];
+
+				UITextField* oField = [[UITextField alloc] init];
+				[oField setSecureTextEntry:YES];
+				[oField setUserInteractionEnabled:NO];
+				[oField setFrame:oWindow.bounds];
+				[oField setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
+				[oWindow addSubview:oField];
+				[oWindow sendSubviewToBack:oField];
+				[oField layoutIfNeeded];
+
+				CALayer* oContainer = oField.layer.sublayers.firstObject;
+				for (CALayer* oLayer in oField.layer.sublayers) {
+					if ([NSStringFromClass([(id)oLayer.delegate class]) containsString:@"CanvasView"]) {
+						oContainer = oLayer;
+						break;
+					}
+				}
+
+				if (!oContainer) {
+					[oField removeFromSuperview];
+					return;
+				}
+
+				CGPoint oOffset = [oContainer convertPoint:CGPointZero toLayer:oField.layer];
+				[oField setFrame:CGRectOffset(oWindow.bounds, -oOffset.x, -oOffset.y)];
+
+				[oWindow.layer.superlayer addSublayer:oField.layer];
+				[oContainer addSublayer:oWindow.layer];
+
+				gAPrivateSecureField = oField;
+				gAPrivateSecureWindow = oWindow;
+
+			} else {
+
+				[self mRemoveSecureField];
+			}
+		});
+
+	} else {
+
+		[self mRemoveSecureField];
+	}
+}
+
+-(void) mRemoveSecureField {
+
+	if (!gAPrivateSecureField || !gAPrivateSecureWindow) return;
+
+	CALayer* oSuperlayer = gAPrivateSecureField.layer.superlayer;
+	if (oSuperlayer) {
+		[oSuperlayer addSublayer:gAPrivateSecureWindow.layer];
+	}
+	[gAPrivateSecureField.layer removeFromSuperlayer];
+	[gAPrivateSecureField removeFromSuperview];
+
+	gAPrivateSecureField = nil;
+	gAPrivateSecureWindow = nil;
+}
+
 -(void) mOnScreenshotDetected {
 
 	if ([self pAction]) gASPrivateNativeIOS->mScreenshotTakenHandler();
@@ -204,11 +280,9 @@ APrivateNativeIOS::~APrivateNativeIOS(void) {
 
 void APrivateNativeIOS::mScreen(bool inMode) {
 
-	if (inMode) {
-		[gAPrivateNativeIOSHandler setPAction: YES];
-	} else {
-		[gAPrivateNativeIOSHandler setPAction: NO];
-	}
+	BOOL oMode = inMode ? YES : NO;
+	[gAPrivateNativeIOSHandler setPAction:oMode];
+	[gAPrivateNativeIOSHandler mBlockScreenshot:oMode];
 }
 
 
