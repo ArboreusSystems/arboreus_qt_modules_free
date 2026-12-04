@@ -58,7 +58,9 @@ ALogger::ALogger(QObject* parent) : AThreadTemplate<ALoggerService>(new ALoggerS
 
 ALogger::~ALogger(void) {
 
+#if DEBUG
 	_A_DEBUG << "ALogger deleted";
+#endif
 }
 
 
