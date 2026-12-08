@@ -54,6 +54,7 @@ set(${A_PREFIX}_SOURCES_HEADERS
 	asettingsdatamodels.h
 	Agent/asettingsagentgetvalue.h
 	Agent/asettingsagentsetvalue.h
+	Agent/asettingsagentdeletebykey.h
 )
 
 set(${A_PREFIX}_SOURCES_CPP
@@ -62,6 +63,7 @@ set(${A_PREFIX}_SOURCES_CPP
 	asettingsservice.cpp
 	Agent/asettingsagentgetvalue.cpp
 	Agent/asettingsagentsetvalue.cpp
+	Agent/asettingsagentdeletebykey.cpp
 )
 
 set(${A_PREFIX}_SOURCES
@@ -86,13 +88,11 @@ set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
 find_package(Qt6 REQUIRED COMPONENTS Core)
 
 qt_standard_project_setup(REQUIRES 6.8)
-qt_add_library(${A_NAME_TARGET} STATIC ${${A_PREFIX}_SOURCES}
-	Agent/asettingsagentdeletebykey.h Agent/asettingsagentdeletebykey.cpp)
+qt_add_library(${A_NAME_TARGET} STATIC ${${A_PREFIX}_SOURCES})
 
 target_link_libraries(${A_NAME_TARGET}
-	PRIVATE
-		Qt6::Core
 	PUBLIC
+		Qt6::Core
 		ALogger
 		AUniversal
 		ATemplates
