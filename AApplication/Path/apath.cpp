@@ -60,8 +60,8 @@ void APath::mInit(AApplicationConfig* inConfig) {
 		pConfig = inConfig;
 
 		pPathDataApplication = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) +
-			"/" + pConfig->AApplicationConfig_Application_Organisation() +
-			"/" + pConfig->AApplicationConfig_Application_Name();
+			QLatin1StringView("/") + pConfig->AApplicationConfig_Application_Organisation() +
+			QLatin1StringView("/") + pConfig->AApplicationConfig_Application_Name();
 		if (ADir::mEnsure(pPathDataApplication)) {
 			_A_DEBUG << "Ensured Application Data path:" << pPathDataApplication;
 		} else {
@@ -69,8 +69,8 @@ void APath::mInit(AApplicationConfig* inConfig) {
 		}
 
 		pPathDataConfig = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
-			"/" + pConfig->AApplicationConfig_Application_Organisation() +
-			"/" + pConfig->AApplicationConfig_Application_Name();
+			QLatin1StringView("/") + pConfig->AApplicationConfig_Application_Organisation() +
+			QLatin1StringView("/") + pConfig->AApplicationConfig_Application_Name();
 		if (ADir::mEnsure(pPathDataConfig)) {
 			_A_DEBUG << "Ensured Config Data path:" << pPathDataConfig;
 		} else {
@@ -78,8 +78,8 @@ void APath::mInit(AApplicationConfig* inConfig) {
 		}
 
 		pPathDataCache = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) +
-			"/" + pConfig->AApplicationConfig_Application_Organisation() +
-			"/" + pConfig->AApplicationConfig_Application_Name();
+			QLatin1StringView("/") + pConfig->AApplicationConfig_Application_Organisation() +
+			QLatin1StringView("/") + pConfig->AApplicationConfig_Application_Name();
 		if (ADir::mEnsure(pPathDataCache)) {
 			_A_DEBUG << "Ensured Cache Data path:" << pPathDataCache;
 		} else {
@@ -87,8 +87,8 @@ void APath::mInit(AApplicationConfig* inConfig) {
 		}
 
 		pPathDataDocuments = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) +
-			"/" + pConfig->AApplicationConfig_Application_Organisation() +
-			"/" + pConfig->AApplicationConfig_Application_Name();
+			QLatin1StringView("/") + pConfig->AApplicationConfig_Application_Organisation() +
+			QLatin1StringView("/") + pConfig->AApplicationConfig_Application_Name();
 		if (ADir::mEnsure(pPathDataDocuments)) {
 			_A_DEBUG << "Ensured Documents Data path:" << pPathDataDocuments;
 		} else {

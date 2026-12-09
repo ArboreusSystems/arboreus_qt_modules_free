@@ -321,7 +321,7 @@ void AClipboardDriverIOS::mFloodAfter(int inTimeSeconds) {
 
 QString AClipboardDriverIOS::mTextPaste(void) {
 
-	QString oOutput = "";
+	QString oOutput;
 
 	UIPasteboard* pasteboard = [UIPasteboard generalPasteboard];
 	if ([pasteboard containsPasteboardTypes:@[@"public.text"]]) {

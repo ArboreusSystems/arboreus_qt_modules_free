@@ -161,6 +161,6 @@ QVariantList AColors::mGetListOfStringNames(void) {
 
 QString AColors::mTransparent(void) {
 
-	QString oColor("transparent");
+	QString oColor(QStringLiteral("transparent"));
 	return oColor;
 }

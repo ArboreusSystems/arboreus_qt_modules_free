@@ -83,7 +83,7 @@ void ADeviceNativeIOS::mInit(void) {
 
 QString ADeviceNativeIOS::mVendor(void) {
 
-	QString oOutput = "Apple";
+	QString oOutput = QStringLiteral("Apple");
 	return oOutput;
 }
 
@@ -97,15 +97,15 @@ QString ADeviceNativeIOS::mVendor(void) {
 
 QString ADeviceNativeIOS::mBrand(void) {
 
-	QString oOutput	= "Undefined";
+	QString oOutput	= QStringLiteral("Undefined");
 
 	UIUserInterfaceIdiom oIdiom = [UIDevice currentDevice].userInterfaceIdiom;
 	if (oIdiom == UIUserInterfaceIdiomPhone) {
-		oOutput = "iPhone";
+		oOutput = QStringLiteral("iPhone");
 	} else if (oIdiom == UIUserInterfaceIdiomPad) {
-		oOutput = "iPad";
+		oOutput = QStringLiteral("iPad");
 	} else {
-		oOutput = "OtheriOS";
+		oOutput = QStringLiteral("OtheriOS");
 	}
 
 	return oOutput;

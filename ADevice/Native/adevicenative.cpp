@@ -98,7 +98,7 @@ void ADeviceNative::mStatusBarStyle(AEnumStatusBarStyle::AStatusBarStyle inStyle
 
 QString ADeviceNative::mVendor(void) {
 
-	QString oOutput = "Undefined";
+	QString oOutput = QStringLiteral("Undefined");
 	return oOutput;
 }
 
@@ -112,7 +112,7 @@ QString ADeviceNative::mVendor(void) {
 
 QString ADeviceNative::mBrand() {
 
-	QString oOutput = "Undefined";
+	QString oOutput = QStringLiteral("Undefined");
 	return oOutput;
 }
 

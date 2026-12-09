@@ -124,7 +124,7 @@ void ALogger::mMessageHandler(QtMsgType inType, const QMessageLogContext& inCont
 
 ALoggerMessageModel ALogger::mCreateModel(QtMsgType inType, const QMessageLogContext& inContext, const QString& inMessage) {
 
-	QString oThreadIDString = QString("0x%1");
+	QString oThreadIDString = QStringLiteral("0x%1");
 	QString oThreadIDValue = oThreadIDString.arg((long)QThread::currentThread(),0,16);
 
 	ALoggerMessageModel oMessageModel;
