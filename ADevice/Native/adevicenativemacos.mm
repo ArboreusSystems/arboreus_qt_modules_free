@@ -83,7 +83,7 @@ void ADeviceNativeMacOS::mInit(void) {
 
 QString ADeviceNativeMacOS::mVendor(void) {
 
-	QString oOutput = "Apple";
+	QString oOutput = QStringLiteral("Apple");
 	return oOutput;
 }
 
@@ -97,7 +97,7 @@ QString ADeviceNativeMacOS::mVendor(void) {
 
 QString ADeviceNativeMacOS::mBrand(void) {
 
-	QString oOutput = "Undefined";
+	QString oOutput = QStringLiteral("Undefined");
 
 	size_t oLength = 0;
 	if (sysctlbyname("hw.model",nullptr,&oLength,nullptr,0) == 0 && oLength > 0) {
@@ -106,15 +106,18 @@ QString ADeviceNativeMacOS::mBrand(void) {
 		if (sysctlbyname("hw.model",oBuffer.data(),&oLength,nullptr,0) == 0) {
 
 			QString oModelId = QString::fromUtf8(oBuffer.constData()).trimmed();
-			if (oModelId.startsWith("MacBook")) {
-				oOutput = "MacBook";
-			} else if (oModelId.startsWith("iMac")) {
-				oOutput = "iMac";
-			} else if (oModelId.startsWith("MacMini") || oModelId.startsWith("Macmini")) {
-				oOutput = "MacMini";
-			} else if (oModelId.startsWith("MacPro")) {
-				oOutput = "MacPro";
-			} else if (oModelId.startsWith("Mac")) {
+			if (oModelId.startsWith(QStringLiteral("MacBook"))) {
+				oOutput = QStringLiteral("MacBook");
+			} else if (oModelId.startsWith(QStringLiteral("iMac"))) {
+				oOutput = QStringLiteral("iMac");
+			} else if (
+				oModelId.startsWith(QStringLiteral("MacMini")) ||
+				oModelId.startsWith(QStringLiteral("Macmini"))
+			) {
+				oOutput = QStringLiteral("MacMini");
+			} else if (oModelId.startsWith(QStringLiteral("MacPro"))) {
+				oOutput = QStringLiteral("MacPro");
+			} else if (oModelId.startsWith(QStringLiteral("Mac"))) {
 
 				bool oIsBattery = false;
 				CFTypeRef oPowerInfo = IOPSCopyPowerSourcesInfo();
@@ -128,15 +131,17 @@ QString ADeviceNativeMacOS::mBrand(void) {
 				}
 
 				if (oIsBattery) {
-					oOutput = "MacBook"; // Современный MacBook на Apple Silicon
+					oOutput = QStringLiteral("MacBook"); // Современный MacBook на Apple Silicon
 				} else {
 					if (
-						oModelId.startsWith("Mac13,1") || oModelId.startsWith("Mac13,2") ||
-						oModelId.startsWith("Mac14,13") || oModelId.startsWith("Mac14,14")
-						) {
-						oOutput = "MacStudio";
+						oModelId.startsWith(QStringLiteral("Mac13,1")) ||
+						oModelId.startsWith(QStringLiteral("Mac13,2")) ||
+						oModelId.startsWith(QStringLiteral("Mac14,13")) ||
+						oModelId.startsWith(QStringLiteral("Mac14,14"))
+					) {
+						oOutput = QStringLiteral("MacStudio");
 					} else {
-						oOutput = "MacAppleSilicon";
+						oOutput = QStringLiteral("MacAppleSilicon");
 					}
 				}
 			}

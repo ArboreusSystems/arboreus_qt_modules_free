@@ -269,7 +269,7 @@ void AClipboardDriverMacOS::mClearAfter(int inTimeoutSeconds) {
 
 QString AClipboardDriverMacOS::mTextPaste(void) {
 
-	QString oOutput = "";
+	QString oOutput;
 
 	NSPasteboard* oPasteboard = [NSPasteboard generalPasteboard];
 	NSArray<NSPasteboardType>* oTextTypes = @[NSPasteboardTypeString];

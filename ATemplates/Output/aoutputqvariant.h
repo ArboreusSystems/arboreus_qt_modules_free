@@ -48,7 +48,50 @@ class AOutputQVariant {
 			Doc.
 		*/
 
-		explicit AOutputQVariant(void) {}
+		AOutputQVariant(AOutputQVariant&& inOutput) noexcept :
+			pStatus(inOutput.pStatus),
+			pCode(inOutput.pCode),
+			pValue(std::move(inOutput.pValue)) {
+
+			inOutput.pStatus = _A_ENUM_STATUS::Undefined;
+			inOutput.pCode = 0;
+			inOutput.pValue = QVariant();
+		}
+
+
+		// -----------
+		/*!
+			\fn
+
+			Doc.
+		*/
+
+		AOutputQVariant& operator=(AOutputQVariant&& inOutput) noexcept {
+
+			if (this != &inOutput) {
+
+				mClear();
+				pStatus = inOutput.pStatus;
+				pCode = inOutput.pCode;
+				pValue = std::move(inOutput.pValue);
+
+				inOutput.pStatus = _A_ENUM_STATUS::Undefined;
+				inOutput.pCode = 0;
+				inOutput.pValue = QVariant();
+			}
+
+			return *this;
+		}
+
+
+		// -----------
+		/*!
+			\fn
+
+			Doc.
+		*/
+
+		explicit AOutputQVariant(void) = default;
 
 
 		// -----------
@@ -145,41 +188,48 @@ class AOutputQVariant {
 			if (!pValue.isValid() || pValue.isNull()) return;
 
 			const int oUserType = pValue.userType();
-
 			if (oUserType == QMetaType::QString) {
-				QString oString = pValue.value<QString>();
+
+				QString oString = std::move(pValue).toString();
+				pValue = QVariant();
+
 				if (!oString.isEmpty()) {
-					oString.detach();
-					QChar* pRawHeapData = oString.data();
-					for (int i = 0; i < oString.length(); ++i) {
-						pRawHeapData[i] = QChar(0);
+					volatile ushort* pRaw = reinterpret_cast<volatile ushort*>(oString.data());
+					for (qsizetype i = 0; i < oString.length(); ++i) {
+						pRaw[i] = 0;
 					}
 					oString.clear();
 					oString.squeeze();
 				}
-				pValue = QVariant(QString());
+
 			} else if (oUserType == QMetaType::QByteArray) {
-				QByteArray oBytes = pValue.value<QByteArray>();
+
+				QByteArray oBytes = std::move(pValue).toByteArray();
+				pValue = QVariant();
+
 				if (!oBytes.isEmpty()) {
-					oBytes.detach();
 					volatile char* pVolatileBytes = oBytes.data();
-					for (int i = 0; i < oBytes.size(); ++i) pVolatileBytes[i] = 0;
+					for (qsizetype i = 0; i < oBytes.size(); ++i) {
+						pVolatileBytes[i] = 0;
+					}
 					oBytes.clear();
 					oBytes.squeeze();
 				}
-				pValue = QVariant(QByteArray());
+
 			} else if (oUserType == QMetaType::QVariantMap) {
-				QVariantMap oMap = pValue.toMap();
+
+				QVariantMap oMap = std::move(pValue).toMap();
+				pValue = QVariant();
 				oMap.clear();
-				pValue = QVariant(QVariantMap());
+
 			} else if (oUserType == QMetaType::QVariantList) {
-				QVariantList oList = pValue.toList();
+
+				QVariantList oList = std::move(pValue).toList();
+				pValue = QVariant();
 				oList.clear();
-				pValue = QVariant(QVariantList());
 			}
 
 			pValue.clear();
-			pValue = QVariant::fromValue(0);
 			pValue = QVariant();
 		}
 };

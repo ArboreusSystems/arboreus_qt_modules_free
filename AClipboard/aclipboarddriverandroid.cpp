@@ -61,7 +61,7 @@ void fAClipboardDriverAndroid_TextCopyPrivate(QString& inText) {
 	}
 
 	QJniObject oJavaText = QJniObject::fromString(inText);
-	QJniObject oJavaLabel = QJniObject::fromString("text");
+	QJniObject oJavaLabel = QJniObject::fromString(QStringLiteral("text"));
 
 	QJniObject oClippData = QJniObject::callStaticObjectMethod(
 		"android/content/ClipData", "newPlainText",
@@ -75,36 +75,42 @@ void fAClipboardDriverAndroid_TextCopyPrivate(QString& inText) {
 
 			QJniObject oExtras("android/os/PersistableBundle");
 
-			QJniObject oExtraSensitiveKey = QJniObject::fromString("android.content.extra.IS_SENSITIVE");
+			QJniObject oExtraSensitiveKey = QJniObject::fromString(QStringLiteral("android.content.extra.IS_SENSITIVE"));
 			oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oExtraSensitiveKey.object(),true);
-			QJniObject oExcludeCloudKey = QJniObject::fromString("android.content.extra.EXCLUDE_FROM_CLOUD_SYNC");
+			QJniObject oExcludeCloudKey = QJniObject::fromString(QStringLiteral("android.content.extra.EXCLUDE_FROM_CLOUD_SYNC"));
 			oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oExcludeCloudKey.object(),true);
 
 			QString oManufacturer = QJniObject::getStaticObjectField(
 				"android/os/Build","MANUFACTURER","Ljava/lang/String;"
 			).toString().toLower();
 
-			if (oManufacturer.contains("samsung")) {
+			if (oManufacturer.contains(QStringLiteral("samsung"))) {
 
-				QJniObject oSamsungKey = QJniObject::fromString("com.samsung.android.content.clipdata.IS_SENSITIVE");
+				QJniObject oSamsungKey = QJniObject::fromString(QStringLiteral("com.samsung.android.content.clipdata.IS_SENSITIVE"));
 				oExtras.callMethod<void>("putBoolean", "(Ljava/lang/String;Z)V", oSamsungKey.object(),true);
-				QJniObject oSamsungCloudKey = QJniObject::fromString("com.samsung.android.content.clipdata.EXCLUDE_FROM_CLOUD_SYNC");
+				QJniObject oSamsungCloudKey = QJniObject::fromString(QStringLiteral("com.samsung.android.content.clipdata.EXCLUDE_FROM_CLOUD_SYNC"));
 				oExtras.callMethod<void>("putBoolean", "(Ljava/lang/String;Z)V", oSamsungCloudKey.object(),true);
 
-			} else if (oManufacturer.contains("oppo") || oManufacturer.contains("realme")) {
+			} else if (
+				oManufacturer.contains(QStringLiteral("oppo")) ||
+				oManufacturer.contains(QStringLiteral("realme"))
+			) {
 
-				QJniObject oOppoKey = QJniObject::fromString("com.oppo.clipboard.IS_SENSITIVE");
+				QJniObject oOppoKey = QJniObject::fromString(QStringLiteral("com.oppo.clipboard.IS_SENSITIVE"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oOppoKey.object(),true);
-				QJniObject oOppoPasswordKey = QJniObject::fromString("com.oppo.clipboard.is_password");
+				QJniObject oOppoPasswordKey = QJniObject::fromString(QStringLiteral("com.oppo.clipboard.is_password"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oOppoPasswordKey.object(),true);
-				QJniObject oOppoCloudKey = QJniObject::fromString("com.oppo.clipboard.EXCLUDE_FROM_CLOUD_SYNC");
+				QJniObject oOppoCloudKey = QJniObject::fromString(QStringLiteral("com.oppo.clipboard.EXCLUDE_FROM_CLOUD_SYNC"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oOppoCloudKey.object(),true);
 
-			} else if (oManufacturer.contains("honor") || oManufacturer.contains("huawei")) {
+			} else if (
+				oManufacturer.contains(QStringLiteral("honor")) ||
+				oManufacturer.contains(QStringLiteral("huawei"))
+			) {
 
-				QJniObject oHonorKey = QJniObject::fromString("com.hihonor.clipboard.IS_SENSITIVE");
+				QJniObject oHonorKey = QJniObject::fromString(QStringLiteral("com.hihonor.clipboard.IS_SENSITIVE"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oHonorKey.object(),true);
-				QJniObject oHonorPasswordKey = QJniObject::fromString("com.hihonor.clipboard.is_password");
+				QJniObject oHonorPasswordKey = QJniObject::fromString(QStringLiteral("com.hihonor.clipboard.is_password"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oHonorPasswordKey.object(),true);
 			}
 
@@ -124,7 +130,7 @@ void fAClipboardDriverAndroid_TextCopyPrivate(QString& inText) {
 		QChar* oRawData = inText.data();
 		int oLength = inText.length();
 		for (int i = 0; i < oLength; ++i) {
-			oRawData[i] = QChar('\0');
+			oRawData[i] = QChar::fromLatin1('\0');
 		}
 		inText.clear();
 	}
@@ -171,7 +177,7 @@ void fAClipboardDriverAndroid_TextCopyPrivateAndClear(QString& inText, int inTim
 	}
 
 	QJniObject oJavaText = QJniObject::fromString(inText);
-	QJniObject oJavaLabel = QJniObject::fromString("password");
+	QJniObject oJavaLabel = QJniObject::fromString(QStringLiteral("password"));
 
 	QJniObject oClippData = QJniObject::callStaticObjectMethod(
 		"android/content/ClipData", "newPlainText",
@@ -185,36 +191,42 @@ void fAClipboardDriverAndroid_TextCopyPrivateAndClear(QString& inText, int inTim
 
 			QJniObject oExtras("android/os/PersistableBundle");
 
-			QJniObject oExtraSensitiveKey = QJniObject::fromString("android.content.extra.IS_SENSITIVE");
+			QJniObject oExtraSensitiveKey = QJniObject::fromString(QStringLiteral("android.content.extra.IS_SENSITIVE"));
 			oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oExtraSensitiveKey.object(),true);
-			QJniObject oExcludeCloudKey = QJniObject::fromString("android.content.extra.EXCLUDE_FROM_CLOUD_SYNC");
+			QJniObject oExcludeCloudKey = QJniObject::fromString(QStringLiteral("android.content.extra.EXCLUDE_FROM_CLOUD_SYNC"));
 			oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oExcludeCloudKey.object(),true);
 
 			QString oManufacturer = QJniObject::getStaticObjectField(
 				"android/os/Build","MANUFACTURER","Ljava/lang/String;"
 			).toString().toLower();
 
-			if (oManufacturer.contains("samsung")) {
+			if (oManufacturer.contains(QStringLiteral("samsung"))) {
 
-				QJniObject oSamsungKey = QJniObject::fromString("com.samsung.android.content.clipdata.IS_SENSITIVE");
+				QJniObject oSamsungKey = QJniObject::fromString(QStringLiteral("com.samsung.android.content.clipdata.IS_SENSITIVE"));
 				oExtras.callMethod<void>("putBoolean", "(Ljava/lang/String;Z)V", oSamsungKey.object(),true);
-				QJniObject oSamsungCloudKey = QJniObject::fromString("com.samsung.android.content.clipdata.EXCLUDE_FROM_CLOUD_SYNC");
+				QJniObject oSamsungCloudKey = QJniObject::fromString(QStringLiteral("com.samsung.android.content.clipdata.EXCLUDE_FROM_CLOUD_SYNC"));
 				oExtras.callMethod<void>("putBoolean", "(Ljava/lang/String;Z)V", oSamsungCloudKey.object(),true);
 
-			} else if (oManufacturer.contains("oppo") || oManufacturer.contains("realme")) {
+			} else if (
+				oManufacturer.contains(QStringLiteral("oppo")) ||
+				oManufacturer.contains(QStringLiteral("realme"))
+			) {
 
-				QJniObject oOppoKey = QJniObject::fromString("com.oppo.clipboard.IS_SENSITIVE");
+				QJniObject oOppoKey = QJniObject::fromString(QStringLiteral("com.oppo.clipboard.IS_SENSITIVE"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oOppoKey.object(),true);
-				QJniObject oOppoPasswordKey = QJniObject::fromString("com.oppo.clipboard.is_password");
+				QJniObject oOppoPasswordKey = QJniObject::fromString(QStringLiteral("com.oppo.clipboard.is_password"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oOppoPasswordKey.object(),true);
-				QJniObject oOppoCloudKey = QJniObject::fromString("com.oppo.clipboard.EXCLUDE_FROM_CLOUD_SYNC");
+				QJniObject oOppoCloudKey = QJniObject::fromString(QStringLiteral("com.oppo.clipboard.EXCLUDE_FROM_CLOUD_SYNC"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oOppoCloudKey.object(),true);
 
-			} else if (oManufacturer.contains("honor") || oManufacturer.contains("huawei")) {
+			} else if (
+				oManufacturer.contains(QStringLiteral("honor")) ||
+				oManufacturer.contains(QStringLiteral("huawei"))
+			) {
 
-				QJniObject oHonorKey = QJniObject::fromString("com.hihonor.clipboard.IS_SENSITIVE");
+				QJniObject oHonorKey = QJniObject::fromString(QStringLiteral("com.hihonor.clipboard.IS_SENSITIVE"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oHonorKey.object(),true);
-				QJniObject oHonorPasswordKey = QJniObject::fromString("com.hihonor.clipboard.is_password");
+				QJniObject oHonorPasswordKey = QJniObject::fromString(QStringLiteral("com.hihonor.clipboard.is_password"));
 				oExtras.callMethod<void>("putBoolean","(Ljava/lang/String;Z)V",oHonorPasswordKey.object(),true);
 			}
 
@@ -246,7 +258,7 @@ void fAClipboardDriverAndroid_TextCopyPrivateAndClear(QString& inText, int inTim
 		if (oAlarmManager.isValid()) {
 
 			QJniObject oIntent("android/content/Intent");
-			QJniObject oActionString = QJniObject::fromString("com.myapp.ACTION_CLEAR_CLIPBOARD");
+			QJniObject oActionString = QJniObject::fromString(QStringLiteral("com.myapp.ACTION_CLEAR_CLIPBOARD"));
 			oIntent.callObjectMethod("setAction", "(Ljava/lang/String;)Landroid/content/Intent;",oActionString.object());
 
 			jint oPendingIntentFlagUpdate = 0x08000000;
@@ -283,7 +295,7 @@ void fAClipboardDriverAndroid_TextCopyPrivateAndClear(QString& inText, int inTim
 		QChar* oRawData = inText.data();
 		int oLength = inText.length();
 		for (int i = 0; i < oLength; ++i) {
-			oRawData[i] = QChar('\0');
+			oRawData[i] = QChar::fromLatin1('\0');
 		}
 		inText.clear();
 	}
@@ -335,7 +347,7 @@ void fAClipboardDriverAndroid_TextShare(QString& inText) {
 		{
 			jstring oJavaString = oEnvironment->NewString(reinterpret_cast<const jchar*>(oBuffer.get()), oTextLength);
 			QJniObject oJavaText(oJavaString);
-			QJniObject oMimeType = QJniObject::fromString("text/plain");
+			QJniObject oMimeType = QJniObject::fromString(QStringLiteral("text/plain"));
 
 			QJniObject oActionSend = QJniObject::getStaticObjectField(
 				"android/content/Intent",
@@ -362,7 +374,7 @@ void fAClipboardDriverAndroid_TextShare(QString& inText) {
 				oIntent.callObjectMethod(
 					"putExtra",
 					"(Ljava/lang/String;Z)V",
-					QJniObject::fromString("android.content.extra.IS_SENSITIVE").object(),
+					QJniObject::fromString(QStringLiteral("android.content.extra.IS_SENSITIVE")).object(),
 					true
 				);
 
@@ -379,7 +391,7 @@ void fAClipboardDriverAndroid_TextShare(QString& inText) {
 					oJavaText.object()
 				);
 
-				QJniObject oChooserTitle = QJniObject::fromString("Private text");
+				QJniObject oChooserTitle = QJniObject::fromString(QStringLiteral("Private text"));
 
 				QJniObject oChooserIntent = QJniObject::callStaticObjectMethod(
 					"android/content/Intent",
@@ -457,7 +469,7 @@ void fAClipboardDriverAndroid_TextShareAndClear(QString& inText, int inTimeSecon
 		{
 			jstring oJavaString = oEnvironment->NewString(reinterpret_cast<const jchar*>(oBuffer.get()), oTextLength);
 			QJniObject oJavaText(oJavaString);
-			QJniObject oMimeType = QJniObject::fromString("text/plain");
+			QJniObject oMimeType = QJniObject::fromString(QStringLiteral("text/plain"));
 
 			QJniObject oActionSend = QJniObject::getStaticObjectField(
 				"android/content/Intent", "ACTION_SEND", "Ljava/lang/String;"
@@ -474,7 +486,7 @@ void fAClipboardDriverAndroid_TextShareAndClear(QString& inText, int inTimeSecon
 				oIntent.callObjectMethod(
 					"putExtra",
 					"(Ljava/lang/String;Z)Landroid/content/Intent;",
-					QJniObject::fromString("android.content.extra.IS_SENSITIVE").object(),
+					QJniObject::fromString(QStringLiteral("android.content.extra.IS_SENSITIVE")).object(),
 					static_cast<jboolean>(true)
 				);
 
@@ -484,7 +496,7 @@ void fAClipboardDriverAndroid_TextShareAndClear(QString& inText, int inTimeSecon
 				oIntent.callObjectMethod(
 					"putExtra",
 					"(Ljava/lang/String;J)Landroid/content/Intent;",
-					QJniObject::fromString("android.content.extra.AUTO_CLEAR_TIMESTAMP").object(),
+					QJniObject::fromString(QStringLiteral("android.content.extra.AUTO_CLEAR_TIMESTAMP")).object(),
 					oExpiryTimeMillis
 				);
 
@@ -498,7 +510,7 @@ void fAClipboardDriverAndroid_TextShareAndClear(QString& inText, int inTimeSecon
 					oJavaText.object()
 				);
 
-				QJniObject oChooserTitle = QJniObject::fromString("Private text");
+				QJniObject oChooserTitle = QJniObject::fromString(QStringLiteral("Private text"));
 				QJniObject oChooserIntent = QJniObject::callStaticObjectMethod(
 					"android/content/Intent",
 					"createChooser",
@@ -532,7 +544,7 @@ void fAClipboardDriverAndroid_TextShareAndClear(QString& inText, int inTimeSecon
 
 void fAClipboardDriverAndroid_Clear(void) {
 
-	QString oText("Clipboard cleared");
+	QString oText = QStringLiteral("Clipboard cleared");
 	fAClipboardDriverAndroid_TextCopyPrivate(oText);
 }
 
@@ -546,7 +558,7 @@ void fAClipboardDriverAndroid_Clear(void) {
 
 void fAClipboardDriverAndroid_ClearAfter(int inTimeSeconds) {
 
-	QString oText("Clipboard cleared");
+	QString oText = QStringLiteral("Clipboard cleared");
 	fAClipboardDriverAndroid_TextCopyPrivateAndClear(oText,inTimeSeconds);
 }
 
@@ -678,56 +690,70 @@ void AClipboardDriverAndroid::mClearAfter(int inTimeSeconds) {
 
 QString AClipboardDriverAndroid::mTextPaste(void) {
 
-	QJniEnvironment env;
-	if (!env.isValid() || env->PushLocalFrame(48) < 0) return QString();
+	QJniEnvironment oEnvironment;
+	if (!oEnvironment.isValid() || oEnvironment->PushLocalFrame(48) < 0) return QString();
 
-	QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-	if (!ctx.isValid()) {
-		env->PopLocalFrame(nullptr);
+	QJniObject oContext = QNativeInterface::QAndroidApplication::context();
+	if (!oContext.isValid()) {
+		oEnvironment->PopLocalFrame(nullptr);
 		return QString();
 	}
 
-	QJniObject clipString = QJniObject::getStaticObjectField("android/content/Context", "CLIPBOARD_SERVICE", "Ljava/lang/String;");
-	QJniObject clipManager = ctx.callObjectMethod("getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", clipString.object());
-	if (!clipManager.isValid() || !clipManager.callMethod<jboolean>("hasPrimaryClip", "()Z")) {
-		env->PopLocalFrame(nullptr);
+	QJniObject oClipString = QJniObject::getStaticObjectField("android/content/Context", "CLIPBOARD_SERVICE", "Ljava/lang/String;");
+	QJniObject oClipManager = oContext.callObjectMethod("getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", oClipString.object());
+	if (!oClipManager.isValid() || !oClipManager.callMethod<jboolean>("hasPrimaryClip", "()Z")) {
+		oEnvironment->PopLocalFrame(nullptr);
 		return QString();
 	}
 
 	bool isSensitive = false;
-	QJniObject desc = clipManager.callObjectMethod("getPrimaryClipDescription", "()Landroid/content/ClipDescription;");
-	if (desc.isValid()) {
-		QJniObject extras = desc.callObjectMethod("getExtras", "()Landroid/os/PersistableBundle;");
+	QJniObject oDescription = oClipManager.callObjectMethod("getPrimaryClipDescription","()Landroid/content/ClipDescription;");
+	if (oDescription.isValid()) {
+		QJniObject extras = oDescription.callObjectMethod("getExtras", "()Landroid/os/PersistableBundle;");
 		if (extras.isValid()) {
-			jboolean s1 = extras.callMethod<jboolean>("getBoolean", "(Ljava/lang/String;)Z", QJniObject::fromString("android.content.extra.IS_SENSITIVE").object());
-			jboolean s2 = extras.callMethod<jboolean>("getBoolean", "(Ljava/lang/String;)Z", QJniObject::fromString("com.samsung.android.content.clipdata.IS_SENSITIVE").object());
-			if (s1 || s2) isSensitive = true;
+			jboolean oString1 = extras.callMethod<jboolean>(
+				"getBoolean",
+				"(Ljava/lang/String;)Z",
+				QJniObject::fromString(QStringLiteral("android.content.extra.IS_SENSITIVE")).object()
+			);
+			jboolean oString2 = extras.callMethod<jboolean>(
+				"getBoolean",
+				"(Ljava/lang/String;)Z",
+				QJniObject::fromString(QStringLiteral("com.samsung.android.content.clipdata.IS_SENSITIVE")).object()
+			);
+			if (oString1 || oString2) isSensitive = true;
 		}
-		QString label = desc.callObjectMethod("getLabel", "()Ljava/lang/CharSequence;").toString().toLower();
-		if (label.contains("password") || label.contains("token") || label.contains("secret")) isSensitive = true;
+		QString oLabel = oDescription.callObjectMethod("getLabel","()Ljava/lang/CharSequence;").toString().toLower();
+		if (
+			oLabel.contains(QLatin1String("password")) ||
+			oLabel.contains(QLatin1String("token")) ||
+			oLabel.contains(QLatin1String("secret"))
+		) {
+			isSensitive = true;
+		}
 	}
 
-	QJniObject clipData = clipManager.callObjectMethod("getPrimaryClip", "()Landroid/content/ClipData;");
-	if (!clipData.isValid() || clipData.callMethod<jint>("getItemCount", "()I") <= 0) {
-		env->PopLocalFrame(nullptr);
+	QJniObject oClipData = oClipManager.callObjectMethod("getPrimaryClip","()Landroid/content/ClipData;");
+	if (!oClipData.isValid() || oClipData.callMethod<jint>("getItemCount","()I") <= 0) {
+		oEnvironment->PopLocalFrame(nullptr);
 		return QString();
 	}
 
-	QJniObject item = clipData.callObjectMethod("getItemAt", "(I)Landroid/content/ClipData$Item;", 0);
-	if (!item.isValid()) {
-		env->PopLocalFrame(nullptr);
+	QJniObject oItem = oClipData.callObjectMethod("getItemAt","(I)Landroid/content/ClipData$Item;",0);
+	if (!oItem.isValid()) {
+		oEnvironment->PopLocalFrame(nullptr);
 		return QString();
 	}
 
 	// Safe plain text extraction
-	QJniObject charSeq = item.callObjectMethod("coerceToText", "(Landroid/content/Context;)Ljava/lang/CharSequence;", ctx.object());
-	QString rawResult = charSeq.isValid() ? charSeq.toString() : QString(); // Fixed the JNI signature crash via native .toString()
+	QJniObject oCharSeq = oItem.callObjectMethod("coerceToText","(Landroid/content/Context;)Ljava/lang/CharSequence;",oContext.object());
+	QString oRawResult = oCharSeq.isValid() ? oCharSeq.toString() : QString(); // Fixed the JNI signature crash via native .toString()
 
 	// Enterprise mitigation & scrubbing
-	int maxSafeLength = isSensitive ? 4096 : 65536;
-	if (rawResult.length() > maxSafeLength) rawResult = rawResult.left(maxSafeLength);
-	rawResult.remove(QRegularExpression("[\\x00-\\x1F\\x7F]")); // Remove control characters
+	int oMaxSafeLength = isSensitive ? 4096 : 65536;
+	if (oRawResult.length() > oMaxSafeLength) oRawResult = oRawResult.left(oMaxSafeLength);
+	oRawResult.remove(QRegularExpression(QStringLiteral("[\\x00-\\x1F\\x7F]"))); // Remove control characters
 
-	env->PopLocalFrame(nullptr);
-	return rawResult.trimmed();
+	oEnvironment->PopLocalFrame(nullptr);
+	return oRawResult.trimmed();
 }
