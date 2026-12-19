@@ -34,6 +34,7 @@ set(${A_PREFIX}_SOURCES_CMAKE)
 set(${A_PREFIX}_SOURCES_CMAKE
     ${${A_PREFIX}_SOURCES_CMAKE}
     AFileSystem.cmake
+    ASwift.cmake
 )
 
 set(${A_PREFIX}_SOURCES
