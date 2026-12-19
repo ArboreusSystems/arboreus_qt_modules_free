@@ -17,6 +17,7 @@
 #define AUIHANDLERCONFIG_H
 
 // Precompiled includes
+#include <auihandler_pch.h>
 
 // System includes
 
