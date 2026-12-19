@@ -35,6 +35,7 @@ set(${A_PREFIX}_SOURCES_CMAKE
     ${${A_PREFIX}_SOURCES_CMAKE}
     AFileSystem.cmake
     ASwift.cmake
+    README.md
 )
 
 set(${A_PREFIX}_SOURCES
