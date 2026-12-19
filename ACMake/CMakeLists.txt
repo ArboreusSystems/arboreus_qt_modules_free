@@ -8,8 +8,8 @@ set(A_NAME_TARGET ACMake)
 set(A_PREFIX A_${A_NAME_TARGET})
 
 if(TARGET ${A_NAME_TARGET})
-    message(STATUS "${A_NAME_TARGET}: already added, skipping")
-    return()
+	message(STATUS "${A_NAME_TARGET}: already added, skipping")
+	return()
 endif()
 
 
@@ -32,20 +32,20 @@ set(${A_PREFIX}_SOURCES_CMAKE)
 ## Library sources
 
 set(${A_PREFIX}_SOURCES_CMAKE
-    ${${A_PREFIX}_SOURCES_CMAKE}
-    AFileSystem.cmake
-    ASwift.cmake
+	${${A_PREFIX}_SOURCES_CMAKE}
+	AFileSystem.cmake
+	ASwift.cmake
 )
 
 set(${A_PREFIX}_SOURCES_OTHER
-    ${${A_PREFIX}_SOURCES_OTHER}
-    README.md
+	${${A_PREFIX}_SOURCES_OTHER}
+	README.md
 )
 
 set(${A_PREFIX}_SOURCES
-    ${${A_PREFIX}_SOURCES}
-    ${${A_PREFIX}_SOURCES_CMAKE}
-    ${${A_PREFIX}_SOURCES_OTHER}
+	${${A_PREFIX}_SOURCES}
+	${${A_PREFIX}_SOURCES_CMAKE}
+	${${A_PREFIX}_SOURCES_OTHER}
 )
 
 
@@ -59,5 +59,5 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}")
 set(CMAKE_MODULE_PATH "${CMAKE_MODULE_PATH}" PARENT_SCOPE)
 
 foreach(I_CMAKE_FILE IN LISTS ${A_PREFIX}_SOURCES_CMAKE)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/${I_CMAKE_FILE}")
+	include("${CMAKE_CURRENT_SOURCE_DIR}/${I_CMAKE_FILE}")
 endforeach()
