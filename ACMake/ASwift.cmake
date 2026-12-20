@@ -110,12 +110,14 @@ function(fAddSwiftLibrary)
 	endif()
 
 	if(__IN_OBJC_BRIDGING_HEADER)
+
 		get_filename_component(__O_BRIDGING_HEADER "${__IN_OBJC_BRIDGING_HEADER}"
 			ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
 		)
 		if(NOT EXISTS "${__O_BRIDGING_HEADER}")
 			message(FATAL_ERROR "${__O_FUNCTION_NAME}: bridging header not found: ${__O_BRIDGING_HEADER}")
 		endif()
+
 		if(CMAKE_GENERATOR STREQUAL "Xcode")
 			set_target_properties(${__O_NAME}
 				PROPERTIES
@@ -126,6 +128,7 @@ function(fAddSwiftLibrary)
 				PRIVATE "SHELL:-import-objc-header \"${__O_BRIDGING_HEADER}\""
 			)
 		endif()
+
 	endif()
 
 	set(__O_FRAMEWORK_OPTIONS)
@@ -134,6 +137,7 @@ function(fAddSwiftLibrary)
 	endforeach()
 
 	if(__O_FRAMEWORK_OPTIONS)
+
 		target_compile_options(${__O_NAME} PRIVATE ${__O_FRAMEWORK_OPTIONS})
 		target_link_options(${__O_NAME} PUBLIC ${__O_FRAMEWORK_OPTIONS})
 		set(__O_QUOTED_FW_DIRS)
@@ -145,6 +149,7 @@ function(fAddSwiftLibrary)
 			PROPERTIES
 				XCODE_ATTRIBUTE_FRAMEWORK_SEARCH_PATHS "${__O_XCODE_FRAMEWORK_DIRS}"
 		)
+
 	endif()
 
 	target_link_libraries(${__IN_TARGET} PUBLIC ${__O_NAME})
@@ -158,9 +163,12 @@ function(fAddSwiftLibrary)
 	if(APPLE)
 
 		if(CMAKE_GENERATOR STREQUAL "Xcode")
+
 			set(__O_RUNTIME_SDK "$(SDKROOT)/usr/lib/swift")
 			set(__O_RUNTIME_TOOLCHAIN "$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)")
+
 		else()
+
 			set(__O_XCRUN_SDK)
 			if(CMAKE_OSX_SYSROOT)
 				set(__O_XCRUN_SDK --sdk "${CMAKE_OSX_SYSROOT}")
@@ -197,6 +205,7 @@ function(fAddSwiftLibrary)
 			get_filename_component(__O_RUNTIME_TOOLCHAIN
 				"${__O_SWIFTC_DIR}/../lib/swift/${__O_PLATFORM_NAME}" ABSOLUTE
 			)
+
 		endif()
 
 		if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
