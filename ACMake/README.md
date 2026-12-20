@@ -2,17 +2,21 @@
 ====================
 ## `ACMake` — CMake Helper Module
 
-`ACMake` is a CMake utility module (`LANGUAGES NONE`). It provides reusable helpers for symlink management and for adding Swift static libraries to Qt 6 projects on Apple platforms (macOS, iOS, iOS Simulator and Mac Catalyst).
+`ACMake` is a CMake utility module (`LANGUAGES NONE`) for Qt 6 projects. It provides:
+
+* **`AFileSystem.cmake`** — safe, portable symlink creation.
+* **`AApple.cmake`** — Swift static libraries for Qt targets on Apple platforms (macOS, iOS, iOS Simulator and Mac Catalyst).
+* **`AAndroid.cmake`** — Android parts of libraries (Java / Kotlin, AIDL, resources, assets, AAR / JAR, manifest, ProGuard rules, Gradle scripts) linked into every Android application that uses them.
 
 ### Setup
 
 In your root `CMakeLists.txt`, find Qt first, then add `ACMake` before any module that uses its helpers:
 
 ```cmake
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.30)
 project(MyProject LANGUAGES CXX)
 
-# Required in the top level CMakeLists.txt when ASwift.cmake is used,
+# Required in the top level CMakeLists.txt when AApple.cmake is used,
 # see "Qt framework builds and -idirafter" below
 find_package(Qt6 REQUIRED COMPONENTS Core)
 
@@ -20,7 +24,7 @@ add_subdirectory(ACMake)
 add_subdirectory(MyModule)
 ```
 
-`ACMake` appends its directory to `CMAKE_MODULE_PATH` and includes `AFileSystem.cmake` and `ASwift.cmake` itself. Their functions are then available in every subdirectory added after it. Both files use `include_guard(GLOBAL)`, so including them again is harmless.
+`ACMake` requires CMake 3.30. It appends its directory to `CMAKE_MODULE_PATH` and includes `AFileSystem.cmake`, `AApple.cmake` and `AAndroid.cmake` itself. Their functions are then available in every subdirectory added after it. All files use `include_guard(GLOBAL)`, so including them again is harmless, and adding `ACMake` twice is skipped.
 
 ---
 
@@ -70,7 +74,7 @@ fCreateSymlink(
 
 #### `fCreateSymlinksForTarget`
 
-Creates symbolic links in `DESTINATION` for a list of relative file paths stored in target properties. A module stores its files in its own target properties, and the project that consumes the module decides where they are linked. A typical use is placing a module's Android Java sources into the application's Android package source directory.
+Creates symbolic links in `DESTINATION` for a list of relative file paths stored in target properties. A module stores its files in its own target properties, and the project that consumes the module decides where they are linked. `fAndroidAddLibrary` (see `AAndroid.cmake`) uses it to link Android parts into application packages.
 
 **Signature:**
 ```cmake
@@ -96,32 +100,32 @@ fCreateSymlinksForTarget(
 ```cmake
 set_target_properties(${A_NAME_TARGET}
     PROPERTIES
-        A_ANDROID_JAVA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Driver/Android/Java"
-        A_ANDROID_JAVA_FILES "systems/arboreus/amodule/AModuleNative.java"
+        A_CONFIG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Config"
+        A_CONFIG_FILES "default.json;profiles/debug.json"
 )
 ```
 
 **Example — application side:**
 ```cmake
-if(ANDROID)
-    fCreateSymlinksForTarget(
-        TARGET AModule
-        BASE_DIR A_ANDROID_JAVA_DIR
-        FILES A_ANDROID_JAVA_FILES
-        DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/Android/src"
-    )
-endif()
+fCreateSymlinksForTarget(
+    TARGET AModule
+    BASE_DIR A_CONFIG_DIR
+    FILES A_CONFIG_FILES
+    DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/Config"
+)
 ```
+
+> For Android parts use `fAndroidAddLibrary` instead: it finds the applications, links, checks and cleans up by itself.
 
 ---
 
-### `ASwift.cmake`
+### `AApple.cmake`
 
 Adds Swift sources to Qt 6 targets on Apple platforms. The Swift sources are compiled into their own `STATIC` library, so they don't interfere with `AUTOMOC`, `AUTOUIC`, `AUTORCC` or precompiled headers of the Qt target. It works with the Xcode, Ninja and Ninja Multi-Config generators, in Debug and Release.
 
 #### `fSwiftTest`
 
-Prints a status message confirming that `ASwift.cmake` is loaded.
+Prints a status message confirming that the Swift helpers are loaded.
 
 ```cmake
 fSwiftTest()
@@ -281,6 +285,166 @@ fSwiftExcludeOptions(
     MATCHES "^-fno-exceptions$" "^-Wno-"
 )
 ```
+
+---
+
+### `AAndroid.cmake`
+
+Lets a library carry its own Android parts. The library registers them once; every Android application that links the library gets them in its Android package directory (`QT_ANDROID_PACKAGE_SOURCE_DIR`) as symlinks, where Qt's `build.gradle` picks them up. The application's `CMakeLists.txt` calls nothing.
+
+#### `fAndroidTest`
+
+Prints a status message confirming that `AAndroid.cmake` is loaded.
+
+```cmake
+fAndroidTest()
+```
+
+---
+
+#### `fAndroidAddLibrary`
+
+Registers the Android parts of a library. At the end of the top level configuration, every application target with `QT_ANDROID_PACKAGE_SOURCE_DIR` that links the library, directly or through other libraries and `ALIAS` targets, gets them linked into its package directory:
+
+| Argument | Linked as | Content |
+|---|---|---|
+| `JAVA_DIR` / `JAVA_FILES` | `<package>/src/<file>` | Java and Kotlin sources |
+| `AIDL_DIR` / `AIDL_FILES` | `<package>/aidl/<file>` | AIDL interfaces |
+| `RES_DIR` / `RES_FILES` | `<package>/res/<file>` | Android resources |
+| `ASSETS_DIR` / `ASSETS_FILES` | `<package>/assets/<file>` | Raw assets |
+| `LIBS_DIR` / `LIBS_FILES` | `<package>/libs/<file>` | Prebuilt AAR / JAR files |
+| `MANIFEST`, `PROGUARD` | `<package>/libs/<target>.aar` | Library manifest and consumer ProGuard / R8 rules |
+| `GRADLE` | `<package>/aandroid/<target>/<file>` | Gradle script: dependencies, plugins, `android { }` settings |
+
+**Signature:**
+```cmake
+fAndroidAddLibrary(
+    TARGET <target>
+    [JAVA_DIR <dir> [JAVA_FILES <file1> ...]]
+    [AIDL_DIR <dir> [AIDL_FILES <file1> ...]]
+    [RES_DIR <dir> [RES_FILES <file1> ...] [RES_PREFIX]]
+    [ASSETS_DIR <dir> [ASSETS_FILES <file1> ...]]
+    [LIBS_DIR <dir> [LIBS_FILES <file1> ...]]
+    [MANIFEST <AndroidManifest.xml> [PROGUARD <rules-file>]]
+    [GRADLE <script.gradle>]
+)
+```
+
+**Arguments:**
+* **`TARGET`** *(Required)*: Library target. `ALIAS` targets are accepted, imported targets are rejected.
+* **`JAVA_DIR`** *(Optional)*: Java / Kotlin source root, with the package folders inside (`org/example/...`).
+* **`AIDL_DIR`** *(Optional)*: AIDL source root, with the package folders inside.
+* **`RES_DIR`** *(Optional)*: The library's `res/` folder itself: its files are `<type>[-<qualifiers>]/<file>` (e.g. `values/mylib_strings.xml`, `drawable-hdpi/mylib_icon.png`). Any other path is a `FATAL_ERROR`.
+* **`ASSETS_DIR`** *(Optional)*: The library's `assets/` folder.
+* **`LIBS_DIR`** *(Optional)*: Directory of prebuilt `.aar` / `.jar` files.
+* **`<KIND>_FILES`** *(Optional)*: Paths relative to their `<KIND>_DIR` (absolute paths inside it are accepted). Without them, every matching file is taken: `*.java` and `*.kt` for `JAVA`, `*.aidl` for `AIDL`, every file for `RES` and `ASSETS`, `*.aar` and `*.jar` for `LIBS`. Hidden files (`.DS_Store`, `.gitkeep`, ...) are skipped, and a new file re-runs the configuration.
+* **`RES_PREFIX`** *(Optional)*: Makes the library name prefix a checked rule: every resource name of the library starts with `<library>_` (case ignored, `.` counted as `_`, so the style `MyLib.Theme` passes; styleables are class names, `MyLibView`). Names without it are listed in a `FATAL_ERROR`.
+* **`MANIFEST`** *(Optional)*: Library `AndroidManifest.xml`. Checked: it needs a `package` attribute unique among the application's libraries, and `<uses-sdk android:minSdkVersion="..."/>`. Without it, the manifest merger assumes API 1 and adds legacy storage / phone permissions to the application.
+* **`PROGUARD`** *(Optional, needs `MANIFEST`)*: Consumer ProGuard / R8 rules, used when the application builds with minification.
+* **`GRADLE`** *(Optional)*: Gradle (Groovy) script applied by the application's `build.gradle` (see below).
+
+Relative directories and files are resolved against `CMAKE_CURRENT_SOURCE_DIR`. At least one of the `*_DIR`, `MANIFEST` and `GRADLE` arguments is required. On any platform but Android the function does nothing, so it may be called without `if(ANDROID)`.
+
+**Manifest and ProGuard rules.** Gradle merges a library manifest and consumer rules only from an AAR (Qt's `build.gradle` adds every AAR in `libs/`). They are packed into `<target>.aar` in `AAndroid/<target>/` of the library's build directory (`AndroidManifest.xml`, `proguard.txt`), which is linked into `libs/`. The AAR is packed again only when one of them changes, and a change re-runs the configuration.
+
+**Gradle scripts.** A library may need things a symlink can't add to the application: remote dependencies (`androidx.*`, Firebase, Google Play Services), repositories, plugins (Kotlin), or `android { }` settings (`buildFeatures { aidl true }`). It provides them in its `GRADLE` script:
+
+```groovy
+// MyLib/Android/mylib.gradle
+apply plugin: 'kotlin-android'
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}
+
+android {
+    buildFeatures { aidl true }
+}
+```
+
+Every package gets a generated `aandroid.gradle` that applies the scripts of all libraries the application links. The application's `build.gradle` applies it with one line at its end:
+
+```groovy
+apply from: 'aandroid.gradle'
+```
+
+If a library has a `GRADLE` script and `<package>/build.gradle` lacks this line, configuration stops with a `FATAL_ERROR` that says what to add. A package without its own `build.gradle` must first copy Qt's template `build.gradle` into it. `aandroid.gradle` exists even when no library has a script, so the line never breaks the build.
+
+**Kotlin and AIDL.** Qt's `build.gradle` neither applies the Kotlin Android plugin nor enables AIDL (off by default since AGP 8). Linked `.kt` or `.aidl` files are not compiled without them: a `WARNING` is shown when no Gradle file of the package (`build.gradle`, `gradle.properties`, the libraries' scripts) mentions Kotlin or enables AIDL.
+
+**Resource names.** All resources end up in the application's `R` class, so their names must be unique across the application. Two libraries providing the same file path stop with a `FATAL_ERROR`. So does the same resource name in two places, even in differently named files: file names (`drawable/icon.png` → `icon`) and every element of a values file (`<string name="app_name">`). The places checked are two libraries, or a library and the application's own `res/` files. Gradle would stop on these too, but later and without saying who defines them. The error names both owners and suggests the library name prefix:
+
+```
+resource string/app_name is defined by both MyApp (.../Android/res) and MyLib (in .../Android):
+Gradle's resource merge stops on it. Rename it in MyLib with the library name prefix,
+e.g. mylib_app_name, and its uses (R.*.app_name, @*/app_name); the RES_PREFIX option keeps the library prefixed
+```
+
+Ids are not checked (an id declared twice is one id), and the same name in `values/` and `values-fr/` of one library is fine. Name values files after the library too (`values/mylib_strings.xml`).
+
+**Cleanup.** Links made by an earlier configuration and no longer provided (a library unlinked, a file removed) are deleted. Only symlinks are ever deleted: a real file at a link's place stops the configuration instead.
+
+**`.gitignore`.** Every link is listed in a block of `<package>/.gitignore` that the module keeps up to date:
+
+```
+# own rules
+/build/
+# >>> AAndroid.cmake: symlinks made by fAndroidAddLibrary, do not edit this block
+/aandroid.gradle
+/aandroid/
+/src/org/example/mylib/MyLibNative.java
+/res/values/mylib_strings.xml
+# <<< AAndroid.cmake
+```
+
+Links are listed one by one rather than whole `src/` or `res/` folders, so the application's own files there stay tracked. The rest of the file is never touched, and the file is written only when the block changes. The block is removed with the last link, and the file too if nothing else is left in it.
+
+**Other rules:**
+* `QT_ANDROID_PACKAGE_SOURCE_DIR` may be relative to the application's source directory; a value with generator expressions is skipped.
+* Links through conditional generator expressions (e.g. `$<$<CONFIG:Debug>:MyLib>`) are not followed.
+* A registered library no application links gets a `WARNING`.
+
+**Example — library side:**
+```cmake
+qt_add_library(MyLib STATIC ${MYLIB_SOURCES})
+
+fAndroidAddLibrary(
+    TARGET MyLib
+    JAVA_DIR "Android/java"
+    RES_DIR "Android/res"
+    RES_PREFIX
+    ASSETS_DIR "Android/assets"
+    MANIFEST "Android/AndroidManifest.xml"
+    PROGUARD "Android/proguard-rules.pro"
+    GRADLE "Android/mylib.gradle"
+)
+```
+
+**Example — application side:**
+```cmake
+qt_add_executable(MyApp ${MYAPP_SOURCES})
+target_link_libraries(MyApp PRIVATE MyLib)
+
+set_target_properties(MyApp PROPERTIES
+    QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Android"
+)
+```
+
+**Result in `MyApp/Android`** after configuration (`->` marks a symlink):
+```
+Android/
+├── AndroidManifest.xml            the application's own
+├── build.gradle                   the application's own, ends with: apply from: 'aandroid.gradle'
+├── .gitignore                     AAndroid block kept up to date
+├── aandroid.gradle             -> <build>/AAndroid/packages/<key>/aandroid.gradle
+├── aandroid/MyLib/mylib.gradle -> MyLib/Android/mylib.gradle
+├── assets/...                  -> MyLib/Android/assets/...
+├── libs/mylib.aar              -> <build>/MyLib/AAndroid/MyLib/mylib.aar
+├── res/values/mylib_strings.xml -> MyLib/Android/res/values/mylib_strings.xml
+└── src/org/example/mylib/MyLibNative.java -> MyLib/Android/java/org/example/mylib/MyLibNative.java
+```
+
+The `*Handler` functions of `AAndroid.cmake` are internal: call `fAndroidAddLibrary` instead.
 
 ---
 

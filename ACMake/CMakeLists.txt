@@ -34,7 +34,8 @@ set(${A_PREFIX}_SOURCES_CMAKE)
 set(${A_PREFIX}_SOURCES_CMAKE
 	${${A_PREFIX}_SOURCES_CMAKE}
 	AFileSystem.cmake
-	ASwift.cmake
+	AApple.cmake
+	AAndroid.cmake
 )
 
 set(${A_PREFIX}_SOURCES_OTHER
