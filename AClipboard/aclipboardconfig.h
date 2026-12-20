@@ -8,24 +8,37 @@
     \li @notice Template file classes/file.h
     \li @copyright Arboreus (http://arboreus.systems)
     \li @author Alexandr Kirilov (http://alexandr.kirilov.me)
-    \li @created 13/09/2026 at 13:57:10
+    \li @created 20/12/2026 at 18:48:53
     \endlist
 */
 // ----------------------------------------------------------
 
-#ifndef ACLIPBOARDDRIVERIOSNATIVE_H
-#define ACLIPBOARDDRIVERIOSNATIVE_H
+#ifndef ACLIPBOARDCONFIG_H
+#define ACLIPBOARDCONFIG_H
 
 // Precompiled includes
+#include <aclipboard_pch.h>
 
 // System includes
-
-// Apple includes
-#import <UIKit/UIKit.h>
-#import <Foundation/Foundation.h>
 
 // Application includes
 
 // Constants and defintions
 
-#endif // ACLIPBOARDDRIVERIOSNATIVE_H
+// Namespace
+namespace ARB {
+
+// Interface
+class AClipboardConfig {
+
+	public:
+
+		int AClipboardConfig_DefaultExpireTime(void);
+
+};
+
+} // namespace ARB
+
+Q_DECLARE_INTERFACE(ARB::AClipboardConfig,"ARB::AClipboardConfig/1.0")
+
+#endif // ACLIPBOARDCONFIG_H

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	AClipboard library manifest, packed alone into aclipboard.aar and
+	linked into the application package libs/ folder by fAndroidAddLibrary
+	(ACMake AAndroid.cmake). Qt's Gradle build adds every AAR found there
+	and the manifest merger adds this receiver to the application
+	manifest: no manual AndroidManifest.xml edit.
+	uses-sdk is required: without it the merger assumes API 1 and adds
+	legacy storage / phone permissions to the application.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	package="systems.arboreus.aclipboard">
+
+	<uses-sdk android:minSdkVersion="30" />
+
+	<application>
+		<!-- Sensitive clip expiry (AlarmManager broadcast) -->
+		<receiver
+			android:name="systems.arboreus.aclipboard.AClipboardDriverAndroidNative$ExpireReceiver"
+			android:exported="false" />
+	</application>
+
+</manifest>

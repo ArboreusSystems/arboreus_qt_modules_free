@@ -37,6 +37,8 @@ set(${A_PREFIX}_SOURCES_RESOURCES)
 set(${A_PREFIX}_INCLUDE_DIR_PUBLIC)
 set(${A_PREFIX}_INCLUDE_DIR_PRIVATE)
 
+set(${A_PREFIX}_TARGET_PROPERTIES)
+
 
 ## ----------------------------------------
 ## Library sources
@@ -48,30 +50,45 @@ set(${A_PREFIX}_SOURCES_PRECOMPILED_HEADERS_PUBLIC
 
 set(${A_PREFIX}_SOURCES_HEADERS
 	${${A_PREFIX}_SOURCES_HEADERS}
+	aclipboardconfig.h
 	aclipboard.h
-	aclipboarddriver.h
+	Driver/aclipboarddriver.h
 )
 
 set(${A_PREFIX}_SOURCES_CPP
 	${${A_PREFIX}_SOURCES_CPP}
 	aclipboard.cpp
-	aclipboarddriver.cpp
+	Driver/aclipboarddriver.cpp
 )
 
 if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 
 	set(${A_PREFIX}_SOURCES_MACOS_HEADERS
-		aclipboarddrivermacos.h
+		Driver/MacOS/aclipboarddrivermacos.h
 	)
 
-	set(${A_PREFIX}_SOURCES_MACOS_OBJ_CPP
-		aclipboarddrivermacos.mm
+	set(${A_PREFIX}_SOURCES_MACOS_CPP
+		Driver/MacOS/aclipboarddrivermacos.cpp
+	)
+
+	set(${A_PREFIX}_SOURCES_SWIFT
+		${${A_PREFIX}_DIR_ROOT}/Driver/MacOS/aclipboarddrivermacos.swift
 	)
 
 	set(${A_PREFIX}_SOURCES
 		${${A_PREFIX}_SOURCES}
 		${${A_PREFIX}_SOURCES_MACOS_HEADERS}
-		${${A_PREFIX}_SOURCES_MACOS_OBJ_CPP}
+		${${A_PREFIX}_SOURCES_MACOS_CPP}
+	)
+
+	set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
+		${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
+		${${A_PREFIX}_DIR_ROOT}/Driver/MacOS
+	)
+
+	set(${A_PREFIX}_TARGET_PROPERTIES
+		${${A_PREFIX}_TARGET_PROPERTIES}
+		A_SWIFT_SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
 	)
 
 endif()
@@ -79,18 +96,31 @@ endif()
 if(IOS)
 
 	set(${A_PREFIX}_SOURCES_IOS_HEADERS
-		aclipboarddriverios.h
-		aclipboarddriveriosnative.h
+		Driver/IOS/aclipboarddriverios.h
 	)
 
-	set(${A_PREFIX}_SOURCES_IOS_OBJ_CPP
-		aclipboarddriverios.mm
+	set(${A_PREFIX}_SOURCES_IOS_CPP
+		Driver/IOS/aclipboarddriverios.cpp
+	)
+
+	set(${A_PREFIX}_SOURCES_SWIFT
+		${${A_PREFIX}_DIR_ROOT}/Driver/IOS/aclipboarddriverios.swift
 	)
 
 	set(${A_PREFIX}_SOURCES
 		${${A_PREFIX}_SOURCES}
 		${${A_PREFIX}_SOURCES_IOS_HEADERS}
-		${${A_PREFIX}_SOURCES_IOS_OBJ_CPP}
+		${${A_PREFIX}_SOURCES_IOS_CPP}
+	)
+
+	set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
+		${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
+		${${A_PREFIX}_DIR_ROOT}/Driver/IOS
+	)
+
+	set(${A_PREFIX}_TARGET_PROPERTIES
+		${${A_PREFIX}_TARGET_PROPERTIES}
+		A_SWIFT_SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
 	)
 
 endif()
@@ -98,17 +128,26 @@ endif()
 if(ANDROID)
 
 	set(${A_PREFIX}_SOURCES_ANDROID_HEADERS
-		aclipboarddriverandroid.h
+		Driver/Android/aclipboarddriverandroid.h
 	)
 
 	set(${A_PREFIX}_SOURCES_ANDROID_CPP
-		aclipboarddriverandroid.cpp
+		Driver/Android/aclipboarddriverandroid.cpp
 	)
+
+	set(${A_PREFIX}_ANDROID_JAVA_DIR Driver/Android/Java)
+	set(${A_PREFIX}_ANDROID_MANIFEST Driver/Android/AndroidManifest.xml)
+	set(${A_PREFIX}_ANDROID_PROGUARD Driver/Android/consumer-rules.pro)
 
 	set(${A_PREFIX}_SOURCES
 		${${A_PREFIX}_SOURCES}
 		${${A_PREFIX}_SOURCES_ANDROID_HEADERS}
 		${${A_PREFIX}_SOURCES_ANDROID_CPP}
+	)
+
+	set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
+		${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
+		${${A_PREFIX}_DIR_ROOT}/Driver/Android
 	)
 
 endif()
@@ -125,6 +164,7 @@ set(${A_PREFIX}_SOURCES
 set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
 	${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
 	${${A_PREFIX}_DIR_ROOT}
+	${${A_PREFIX}_DIR_ROOT}/Driver
 )
 
 
@@ -136,32 +176,15 @@ find_package(Qt6 REQUIRED COMPONENTS Quick)
 qt_standard_project_setup(REQUIRES 6.8)
 qt_add_library(${A_NAME_TARGET} STATIC ${${A_PREFIX}_SOURCES})
 
+if(${A_PREFIX}_TARGET_PROPERTIES)
+	set_target_properties(${A_NAME_TARGET} PROPERTIES ${${A_PREFIX}_TARGET_PROPERTIES})
+endif()
+
 target_link_libraries(${A_NAME_TARGET}
-	PRIVATE
-		Qt6::Quick
 	PUBLIC
+		Qt6::Quick
 		ALogger
 )
-
-if(IOS)
-
-	target_link_libraries(${A_NAME_TARGET}
-		PRIVATE
-			"-framework Foundation"
-			"-framework UIKit"
-	)
-
-endif()
-
-if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-
-	target_link_libraries(${A_NAME_TARGET}
-		PRIVATE
-			"-framework Foundation"
-			"-framework AppKit"
-	)
-
-endif()
 
 target_compile_definitions(${A_NAME_TARGET}
 	PRIVATE
@@ -172,6 +195,52 @@ target_include_directories(${A_NAME_TARGET}
 	PUBLIC ${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
 	PRIVATE ${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
 )
+
+if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+
+	fAddSwiftLibrary(
+		TARGET ${A_NAME_TARGET}
+		SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
+	)
+
+	target_link_libraries(${A_NAME_TARGET}
+		PRIVATE
+			"-framework Foundation"
+			"-framework AppKit"
+	)
+
+endif()
+
+if(IOS)
+
+	fAddSwiftLibrary(
+		TARGET ${A_NAME_TARGET}
+		SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
+	)
+
+	target_link_libraries(${A_NAME_TARGET}
+		PRIVATE
+			"-framework Foundation"
+			"-framework UIKit"
+	)
+
+endif()
+
+if(ANDROID)
+
+	fAddAndroidLibrary(
+		TARGET ${A_NAME_TARGET}
+		JAVA_DIR ${${A_PREFIX}_ANDROID_JAVA_DIR}
+		MANIFEST ${${A_PREFIX}_ANDROID_MANIFEST}
+		PROGUARD ${${A_PREFIX}_ANDROID_PROGUARD}
+	)
+
+	file(GLOB_RECURSE ${A_PREFIX}_SOURCES_ANDROID_IDE CONFIGURE_DEPENDS Driver/Android/*)
+	list(FILTER ${A_PREFIX}_SOURCES_ANDROID_IDE EXCLUDE REGEX "/[.]|[.](cpp|h)$")
+	target_sources(${A_NAME_TARGET} PRIVATE ${${A_PREFIX}_SOURCES_ANDROID_IDE})
+	set_source_files_properties(${${A_PREFIX}_SOURCES_ANDROID_IDE} PROPERTIES HEADER_FILE_ONLY ON)
+
+endif()
 
 
 ## ----------------------------------------

@@ -16,19 +16,18 @@
 
 // System includes
 #include <QObject>
+#include <QString>
 #include <QGuiApplication>
 #include <QClipboard>
-#include <QMimeData>
-#include <QStringList>
-#include <QTimer>
-#include <QChar>
-#include <QProcess>
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
 
 // Android includes
 #if defined(Q_OS_ANDROID)
 #include <QJniObject>
 #include <QJniEnvironment>
-#include <memory>
+#include <QtCore/qcoreapplication_platform.h>
 #endif
 
 // Application includes

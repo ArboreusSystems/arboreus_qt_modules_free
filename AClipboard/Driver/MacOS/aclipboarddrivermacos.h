@@ -27,10 +27,17 @@
 // Constants and definitions
 
 // Global functions
-void fAClipboardDriverMacOS_TextCopyPrivate(QString& inText);
-void fAClipboardDriverMacOS_TextCopyPrivateAndClear(QString& inText,int inTimeSeconds);
+extern "C" {
+
+void fAClipboardDriverMacOS_Register(void);
 void fAClipboardDriverMacOS_Clear(void);
-void fAClipboardDriverMacOS_ClearAfter(int inTimeSeconds);
+void fAClipboardDriverMacOS_CopyText(const uint16_t* inText,intptr_t inLength);
+void fAClipboardDriverMacOS_CopyTextSensitive(const uint16_t* inText,intptr_t inLength,intptr_t inExpireTime);
+uint16_t* fAClipboardDriverMacOS_PastText(intptr_t* outLength);
+uint16_t* fAClipboardDriverMacOS_PastTextSensitive(intptr_t* outLength);
+void fAClipboardDriverMacOS_Free(uint16_t* inBuffer,intptr_t inLength);
+
+} // extern "C"
 
 // Namesapces
 namespace ARB {
@@ -43,17 +50,13 @@ class AClipboardDriverMacOS : public AClipboardDriver {
 	public:
 
 		explicit AClipboardDriverMacOS(QObject* parent = nullptr);
-		explicit AClipboardDriverMacOS(QClipboard* inClipboard,QObject* parent = nullptr);
 		virtual ~AClipboardDriverMacOS(void);
 
-		void mTextCopyPrivate(QString& inText) override;
-		void mTextCopyPrivateAndClear(QString& inText,int inTimeoutSeconds) override;
-		void mTextShare(QString& inText) override;
-
 		void mClear(void) override;
-		void mClearAfter(int inTimeoutSeconds) override;
-
-		QString mTextPaste(void) override;
+		void mCopyText(const QString& inText) override;
+		void mCopyTextSensitive(const QString& inText,int inExpireTime) override;
+		QString mPastText(void) override;
+		QString mPastTextSensitive(void) override;
 };
 
 } // namespace ARB

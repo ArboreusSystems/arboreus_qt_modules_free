@@ -23,7 +23,17 @@ using namespace ARB;
 
 AClipboard::AClipboard(QObject* parent) : QObject(parent) {
 
-	_A_DEBUG << "AClipboard created";
+#if defined(Q_OS_IOS)
+	pDriver = new AClipboardDriverIOS(this);
+#elif defined(Q_OS_ANDROID)
+	pDriver = new AClipboardDriverAndroid(this);
+#elif defined(Q_OS_MACOS)
+	pDriver = new AClipboardDriverMacOS(this);
+#else
+	pDriver = new AClipboardDriver(this);
+#endif
+
+	_A_DEBUG << "AClipboard created with driver" << pDriver->pSignature;
 }
 
 
@@ -36,7 +46,11 @@ AClipboard::AClipboard(QObject* parent) : QObject(parent) {
 
 AClipboard::~AClipboard(void) {
 
+	mClear();
+
+#if DEBUG
 	_A_DEBUG << "AClipboard deleted";
+#endif
 }
 
 
@@ -47,194 +61,27 @@ AClipboard::~AClipboard(void) {
 	Doc.
 */
 
-void AClipboard::mInit(void) {
+AClipboard& AClipboard::mInstance(void) {
 
-	pClipboard = QGuiApplication::clipboard();
+	static AClipboard oInstance;
+	return oInstance;
+}
 
-#if defined(Q_OS_IOS)
-	pDriver = qobject_cast<AClipboardDriver*>(new AClipboardDriverIOS(pClipboard,this));
-#elif defined(Q_OS_ANDROID)
-	pDriver = qobject_cast<AClipboardDriver*>(new AClipboardDriverAndroid(pClipboard,this));
-#elif defined(Q_OS_MACOS)
-	pDriver = qobject_cast<AClipboardDriver*>(new AClipboardDriverMacOS(pClipboard,this));
-#else
-	pDriver = new AClipboardDriver(pClipboard,this);
-#endif
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+void AClipboard::mInit(QObject* inConfig) {
+
+	pConfig = qobject_cast<AClipboardConfig*>(inConfig);
 
 	_A_DEBUG << "AClipboard initiated";
-	emit sgInitiated();
-}
 
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-QStringList AClipboard::mMIMETypes(void) {
-
-	QStringList oOutput;
-
-	const QMimeData* oMimeData = pClipboard->mimeData();
-	if (oMimeData) oOutput = oMimeData->formats();
-
-	return oOutput;
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-bool AClipboard::mHasImage(void) {
-
-	bool oOutput = false;
-
-	const QMimeData* oMimeData = pClipboard->mimeData();
-	if (oMimeData) oOutput = oMimeData->hasImage();
-
-	return oOutput;
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-bool AClipboard::mHasText(void) {
-
-	bool oOutput = false;
-
-	const QMimeData* oMimeData = pClipboard->mimeData();
-	if (oMimeData) oOutput = oMimeData->hasText();
-
-	return oOutput;
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-bool AClipboard::mHasURLs(void) {
-
-	bool oOutput = false;
-
-	const QMimeData* oMimeData = pClipboard->mimeData();
-	if (oMimeData) oOutput = oMimeData->hasUrls();
-
-	return oOutput;
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-bool AClipboard::mHasColor(void) {
-
-	bool oOutput = false;
-
-	const QMimeData* oMimeData = pClipboard->mimeData();
-	if (oMimeData) oOutput = oMimeData->hasColor();
-
-	return oOutput;
-}
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-bool AClipboard::mHasHTML(void) {
-
-	bool oOutput = false;
-
-	const QMimeData* oMimeData = pClipboard->mimeData();
-	if (oMimeData) oOutput = oMimeData->hasHtml();
-
-	return oOutput;
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-void AClipboard::mTextCopy(QString inText) {
-
-	pClipboard->setText(inText,QClipboard::Clipboard);
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-void AClipboard::mTextCopyPrivate(QString inText) {
-
-	pDriver->mTextCopyPrivate(inText);
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-void AClipboard::mTextCopyPrivateAndClear(QString inText,int inTimeoutSeconds) {
-
-	pDriver->mTextCopyPrivateAndClear(inText,inTimeoutSeconds);
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-void AClipboard::mTextShare(QString inText) {
-
-	pDriver->mTextShare(inText);
-}
-
-
-// -----------
-/*!
-	\fn
-
-	Doc.
-*/
-
-void AClipboard::mTextShareAndClear(QString inText, int inTimeoutSeconds) {
-
-	pDriver->mTextShareAndClear(inText,inTimeoutSeconds);
+	emit this->sgInitiated();
 }
 
 
@@ -258,9 +105,9 @@ void AClipboard::mClear(void) {
 	Doc.
 */
 
-void AClipboard::mClearAfter(int inTimeSeconds) {
+void AClipboard::mCopyText(QString inText) {
 
-	pDriver->mClearAfter(inTimeSeconds);
+	pDriver->mCopyText(inText);
 }
 
 
@@ -271,8 +118,9 @@ void AClipboard::mClearAfter(int inTimeSeconds) {
 	Doc.
 */
 
-void AClipboard::mFlood(void) {
+void AClipboard::mCopyTextSensitive(QString inText) {
 
+	pDriver->mCopyTextSensitive(inText,pExpireTime);
 }
 
 
@@ -283,8 +131,9 @@ void AClipboard::mFlood(void) {
 	Doc.
 */
 
-void AClipboard::mFloodAfter(int inTimeSeconds) {
+void AClipboard::mCopyTextSensitiveWithExpire(QString inText,int inExpireTime) {
 
+	pDriver->mCopyTextSensitive(inText,inExpireTime);
 }
 
 
@@ -295,7 +144,46 @@ void AClipboard::mFloodAfter(int inTimeSeconds) {
 	Doc.
 */
 
-QString AClipboard::mTextPaste(void) {
+QString AClipboard::mPastText(void) {
 
-	return pDriver->mTextPaste();
+	return pDriver->mPastText();
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+QString AClipboard::mPastTextSensitive(void) {
+
+	return pDriver->mPastTextSensitive();
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+int AClipboard::mGetExpireTime(void) {
+
+	return pExpireTime;
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+void AClipboard::mSetExpireTime(int inSeconds) {
+
+	pExpireTime = inSeconds;
 }

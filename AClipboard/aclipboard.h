@@ -24,13 +24,9 @@
 // Application includes
 #include <alogger.h>
 #include <aclipboarddriver.h>
+#include <aclipboardconfig.h>
 
-// MacOS includes
-#if defined(Q_OS_MACOS)
-#include <aclipboarddrivermacos.h>
-#endif
-
-// iOS includes
+// IOS includes
 #if defined(Q_OS_IOS)
 #include <aclipboarddriverios.h>
 #endif
@@ -40,6 +36,13 @@
 #include <aclipboarddriverandroid.h>
 #endif
 
+// MacOS includes
+#if defined(Q_OS_MACOS)
+#include <aclipboarddrivermacos.h>
+#endif
+
+// Constants and definitions
+#define A_CLIPBOARD_EXPIRE_TIME_DEFAULT 60
 
 // Namesapces
 namespace ARB {
@@ -51,33 +54,19 @@ class AClipboard : public QObject {
 
 	public:
 
-		explicit AClipboard(QObject* parent = nullptr);
-		virtual ~AClipboard(void);
-
-		void mInit(void);
+		static AClipboard& mInstance(void);
+		void mInit(QObject* inConfig);
 
 	public slots:
 
-		QStringList mMIMETypes(void);
-
-		bool mHasImage(void);
-		bool mHasText(void);
-		bool mHasURLs(void);
-		bool mHasColor(void);
-		bool mHasHTML(void);
-
-		void mTextCopy(QString inText);
-		void mTextCopyPrivate(QString inText);
-		void mTextCopyPrivateAndClear(QString inText,int inTimeoutSeconds);
-		void mTextShare(QString inText);
-		void mTextShareAndClear(QString inText,int inTimeoutSeconds);
-		QString mTextPaste(void);
-
 		void mClear(void);
-        void mClearAfter(int inTimeSeconds);
-
-		void mFlood(void);
-		void mFloodAfter(int inTimeSeconds);
+		void mCopyText(QString inText);
+		void mCopyTextSensitive(QString inText);
+		void mCopyTextSensitiveWithExpire(QString inText,int inExpireTime);
+		QString mPastText(void);
+		QString mPastTextSensitive(void);
+		int mGetExpireTime(void);
+		void mSetExpireTime(int inSeconds);
 
 	signals:
 
@@ -85,8 +74,14 @@ class AClipboard : public QObject {
 
 	private:
 
-		QClipboard* pClipboard = nullptr;
 		AClipboardDriver* pDriver = nullptr;
+		AClipboardConfig* pConfig = nullptr;
+
+		int pExpireTime = A_CLIPBOARD_EXPIRE_TIME_DEFAULT;
+
+		explicit AClipboard(QObject* parent = nullptr);
+		virtual ~AClipboard(void);
+		Q_DISABLE_COPY(AClipboard)
 };
 
 } // namespace ARB

@@ -25,15 +25,7 @@
 #include <aclipboarddriver.h>
 
 // Constants and definitions
-
-// Global functions
-void fAClipboardDriverAndroid_TextCopyPrivate(QString& inText);
-void fAClipboardDriverAndroid_TextCopyPrivateAndClear(QString& inText,int inTimeSeconds);
-void fAClipboardDriverAndroid_TextShare(QString& inText);
-void fAClipboardDriverAndroid_TextShareAndClear(QString& inText,int inTimeSeconds);
-void fAClipboardDriverAndroid_Clear(void);
-void fAClipboardDriverAndroid_ClearAfter(int inTimeSeconds);
-
+#define _A_ACLIPBOARD_ANDROID_JAVA_CLASS "systems/arboreus/aclipboard/AClipboardDriverAndroidNative"
 
 // Namesapces
 namespace ARB {
@@ -46,18 +38,13 @@ class AClipboardDriverAndroid : public AClipboardDriver {
 	public:
 
 		explicit AClipboardDriverAndroid(QObject* parent = nullptr);
-		explicit AClipboardDriverAndroid(QClipboard* inClipboard,QObject* parent = nullptr);
 		virtual ~AClipboardDriverAndroid(void);
 
-		void mTextCopyPrivate(QString& inText) override;
-		void mTextCopyPrivateAndClear(QString& inText,int inTimeoutSeconds) override;
-		void mTextShare(QString& inText) override;
-		void mTextShareAndClear(QString& inText,int inTimeoutSeconds) override;
-
 		void mClear(void) override;
-		void mClearAfter(int inTimeSeconds) override;
-
-		QString mTextPaste(void) override;
+		void mCopyText(const QString& inText) override;
+		void mCopyTextSensitive(const QString& inText,int inExpireTime) override;
+		QString mPastText(void) override;
+		QString mPastTextSensitive(void) override;
 };
 
 } // namespace ARB

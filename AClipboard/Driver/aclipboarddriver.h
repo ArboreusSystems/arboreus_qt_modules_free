@@ -36,28 +36,16 @@ class AClipboardDriver : public QObject {
 
 	public:
 
-		QString pSignature = QStringLiteral("undefined");
+		QString pSignature = QStringLiteral("default");
 
 		explicit AClipboardDriver(QObject* parent = nullptr);
-		explicit AClipboardDriver(QClipboard* inClipboard,QObject* parent = nullptr);
 		virtual ~AClipboardDriver(void);
 
-		virtual void mTextCopyPrivate(QString& inText);
-		virtual void mTextCopyPrivateAndClear(QString& inText,int inTimeoutSeconds);
-		virtual void mTextShare(QString& inText);
-		virtual void mTextShareAndClear(QString& inText,int inTimeoutSeconds);
-
 		virtual void mClear(void);
-        virtual void mClearAfter(int inTimeSeconds);
-
-		virtual void mFlood(void);
-		virtual void mFloodAfter(int inTimeSeconds);
-
-		virtual QString mTextPaste(void);
-
-	protected:
-
-		QClipboard* pClipboard = nullptr;
+		virtual void mCopyText(const QString& inText);
+		virtual void mCopyTextSensitive(const QString& inText,int inExpireTime);
+		virtual QString mPastText(void);
+		virtual QString mPastTextSensitive(void);
 };
 
 } // namespace ARB
