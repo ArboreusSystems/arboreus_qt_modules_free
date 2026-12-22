@@ -57,11 +57,6 @@ public final class AClipboardDriverAndroidNative {
 	private static final String cLabelText = "text";
 	private static final String cLabelSensitive = "password";
 
-	// ClipDescription.EXTRA_IS_SENSITIVE (API 33). The same key is the
-	// documented way to flag sensitive content below API 33, so the
-	// literal is used to keep it working with any compileSdk.
-	private static final String cExtraIsSensitive = "android.content.extra.IS_SENSITIVE";
-
 	// Expiry alarm: one at a time (same request code, a new one replaces
 	// the previous), the clip timestamp travels in the intent
 	private static final String cExpireAction = "systems.arboreus.aclipboard.action.EXPIRE";
@@ -168,7 +163,8 @@ public final class AClipboardDriverAndroidNative {
 		ClipData oClip = ClipData.newPlainText(cLabelSensitive, inText);
 
 		PersistableBundle oExtras = new PersistableBundle();
-		oExtras.putBoolean(cExtraIsSensitive, true);
+		// Compile-time constant (compileSdk 33+), inlined: works on API 30-32
+		oExtras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
 		oClip.getDescription().setExtras(oExtras);
 
 		return oClip;
