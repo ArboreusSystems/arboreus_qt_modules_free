@@ -31,6 +31,7 @@ extern "C" {
 
 void fAClipboardDriverIOS_Register(void);
 void fAClipboardDriverIOS_Clear(void);
+void fAClipboardDriverIOS_ClearSensitive(void);
 void fAClipboardDriverIOS_CopyText(const uint16_t* inText,intptr_t inLength);
 void fAClipboardDriverIOS_CopyTextSensitive(const uint16_t* inText,intptr_t inLength,intptr_t inExpireTime);
 uint16_t* fAClipboardDriverIOS_PastText(intptr_t* outLength);
@@ -53,6 +54,7 @@ class AClipboardDriverIOS : public AClipboardDriver {
 		virtual ~AClipboardDriverIOS(void);
 
 		void mClear(void) override;
+		void mClearSensitive(void) override;
 		void mCopyText(const QString& inText) override;
 		void mCopyTextSensitive(const QString& inText,int inExpireTime) override;
 		QString mPastText(void) override;

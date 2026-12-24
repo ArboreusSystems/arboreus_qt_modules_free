@@ -24,18 +24,20 @@ using namespace ARB;
 /*!
 	\fn
 
-	Copies a Swift owned UTF-16 buffer into QString and releases
-	(zeroes and frees) the buffer.
+	Doc.
 */
 
 static QString fAClipboardDriverIOS_Take(uint16_t* inBuffer,intptr_t inLength) {
 
 	if (!inBuffer) return QString();
 
-	QString oOutput(reinterpret_cast<const QChar*>(inBuffer),static_cast<qsizetype>(inLength));
-	fAClipboardDriverIOS_Free(inBuffer,inLength);
+	struct ABufferGuard {
+		uint16_t* pBuffer;
+		intptr_t pLength;
+		~ABufferGuard(void) { fAClipboardDriverIOS_Free(pBuffer,pLength); }
+	} oGuard{inBuffer,inLength};
 
-	return oOutput;
+	return QString(reinterpret_cast<const QChar*>(inBuffer),static_cast<qsizetype>(inLength));
 }
 
 
@@ -50,8 +52,6 @@ AClipboardDriverIOS::AClipboardDriverIOS(QObject* parent) : AClipboardDriver(par
 
 	pSignature = QStringLiteral("ios");
 
-	// Destruction hook (Swift side): the pasteboard is cleared at once
-	// when the application terminates, whatever expiration is pending
 	fAClipboardDriverIOS_Register();
 
 	_A_DEBUG << "AClipboardDriverIOS created";
@@ -75,8 +75,7 @@ AClipboardDriverIOS::~AClipboardDriverIOS(void) {
 /*!
 	\fn
 
-	Removes every pasteboard item at once, a sensitive item with a
-	pending expiration date included.
+	Doc.
 */
 
 void AClipboardDriverIOS::mClear(void) {
@@ -84,6 +83,19 @@ void AClipboardDriverIOS::mClear(void) {
 	fAClipboardDriverIOS_Clear();
 
 	_A_DEBUG << "AClipboardDriverIOS clipboard cleared";
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+void AClipboardDriverIOS::mClearSensitive(void) {
+
+	fAClipboardDriverIOS_ClearSensitive();
 }
 
 

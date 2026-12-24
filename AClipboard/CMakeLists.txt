@@ -81,8 +81,8 @@ if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 		${${A_PREFIX}_SOURCES_MACOS_CPP}
 	)
 
-	set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
-		${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
+	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
 		${${A_PREFIX}_DIR_ROOT}/Driver/MacOS
 	)
 
@@ -91,9 +91,7 @@ if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 		A_SWIFT_SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
 	)
 
-endif()
-
-if(IOS)
+elseif(IOS)
 
 	set(${A_PREFIX}_SOURCES_IOS_HEADERS
 		Driver/IOS/aclipboarddriverios.h
@@ -113,8 +111,8 @@ if(IOS)
 		${${A_PREFIX}_SOURCES_IOS_CPP}
 	)
 
-	set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
-		${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
+	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
 		${${A_PREFIX}_DIR_ROOT}/Driver/IOS
 	)
 
@@ -123,9 +121,7 @@ if(IOS)
 		A_SWIFT_SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
 	)
 
-endif()
-
-if(ANDROID)
+elseif(ANDROID)
 
 	set(${A_PREFIX}_SOURCES_ANDROID_HEADERS
 		Driver/Android/aclipboarddriverandroid.h
@@ -145,8 +141,8 @@ if(ANDROID)
 		${${A_PREFIX}_SOURCES_ANDROID_CPP}
 	)
 
-	set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
-		${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
+	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
 		${${A_PREFIX}_DIR_ROOT}/Driver/Android
 	)
 
@@ -164,6 +160,10 @@ set(${A_PREFIX}_SOURCES
 set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
 	${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
 	${${A_PREFIX}_DIR_ROOT}
+)
+
+set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+	${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
 	${${A_PREFIX}_DIR_ROOT}/Driver
 )
 
@@ -171,7 +171,7 @@ set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
 ## ----------------------------------------
 ## Qt settings
 
-find_package(Qt6 REQUIRED COMPONENTS Quick)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 
 qt_standard_project_setup(REQUIRES 6.8)
 qt_add_library(${A_NAME_TARGET} STATIC ${${A_PREFIX}_SOURCES})
@@ -182,7 +182,8 @@ endif()
 
 target_link_libraries(${A_NAME_TARGET}
 	PUBLIC
-		Qt6::Quick
+		Qt6::Core
+		Qt6::Gui
 		ALogger
 )
 
@@ -246,10 +247,7 @@ endif()
 ## ----------------------------------------
 ## Precompiled headers settings
 
-if(
-	NOT ${${A_PREFIX}_SOURCES_PRECOMPILED_HEADERS_PRIVATE} EQUAL "" OR
-	NOT ${${A_PREFIX}_SOURCES_PRECOMPILED_HEADERS_PUBLIC} EQUAL ""
-)
+if(${A_PREFIX}_SOURCES_PRECOMPILED_HEADERS_PRIVATE OR ${A_PREFIX}_SOURCES_PRECOMPILED_HEADERS_PUBLIC)
 	if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.16 AND A_OPTION_USING_PCH)
 		message(STATUS "Using PCH for ${A_NAME_TARGET}")
 		target_precompile_headers(${A_NAME_TARGET}

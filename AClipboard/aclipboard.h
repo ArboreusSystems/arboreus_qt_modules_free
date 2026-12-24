@@ -20,32 +20,20 @@
 #include <aclipboard_pch.h>
 
 // System includes
+#include <atomic>
 
 // Application includes
 #include <alogger.h>
-#include <aclipboarddriver.h>
 #include <aclipboardconfig.h>
-
-// IOS includes
-#if defined(Q_OS_IOS)
-#include <aclipboarddriverios.h>
-#endif
-
-// Android includes
-#if defined(Q_OS_ANDROID)
-#include <aclipboarddriverandroid.h>
-#endif
-
-// MacOS includes
-#if defined(Q_OS_MACOS)
-#include <aclipboarddrivermacos.h>
-#endif
 
 // Constants and definitions
 #define A_CLIPBOARD_EXPIRE_TIME_DEFAULT 60
 
 // Namesapces
 namespace ARB {
+
+// Forward declarations (drivers are private to the library)
+class AClipboardDriver;
 
 // Class definitions
 class AClipboard : public QObject {
@@ -77,11 +65,14 @@ class AClipboard : public QObject {
 		AClipboardDriver* pDriver = nullptr;
 		AClipboardConfig* pConfig = nullptr;
 
-		int pExpireTime = A_CLIPBOARD_EXPIRE_TIME_DEFAULT;
+		std::atomic<int> pExpireTime{A_CLIPBOARD_EXPIRE_TIME_DEFAULT};
 
 		explicit AClipboard(QObject* parent = nullptr);
 		virtual ~AClipboard(void);
 		Q_DISABLE_COPY(AClipboard)
+
+		void mQuitHook(void);
+		void mOnAboutToQuit(void);
 };
 
 } // namespace ARB

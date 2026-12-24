@@ -15,10 +15,13 @@
 #pragma once
 
 // System includes
+#include <QCoreApplication>
 #include <QObject>
 #include <QString>
 #include <QGuiApplication>
 #include <QClipboard>
+#include <QMimeData>
+#include <QUuid>
 #include <algorithm>
 #include <cstdint>
 #include <cstring>

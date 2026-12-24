@@ -7,6 +7,14 @@
 	manifest: no manual AndroidManifest.xml edit.
 	uses-sdk is required: without it the merger assumes API 1 and adds
 	legacy storage / phone permissions to the application.
+
+	Expiry precision: Android 12+ delivers the expiry broadcast exactly
+	(Doze included) only to applications allowed to use exact alarms.
+	The library does not request that permission for every application
+	linking it: Google Play restricts USE_EXACT_ALARM, and on Android 14+
+	the user has to grant SCHEDULE_EXACT_ALARM. An application that wants it
+	adds to its own manifest:
+	<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
 	package="systems.arboreus.aclipboard">

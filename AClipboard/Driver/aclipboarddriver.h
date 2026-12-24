@@ -24,6 +24,7 @@
 #include <alogger.h>
 
 // Constants and definitions
+#define _A_ACLIPBOARD_MIME_TOKEN QStringLiteral("application/x-arboreus-aclipboard-token")
 
 
 // Namesapces
@@ -42,10 +43,15 @@ class AClipboardDriver : public QObject {
 		virtual ~AClipboardDriver(void);
 
 		virtual void mClear(void);
+		virtual void mClearSensitive(void);
 		virtual void mCopyText(const QString& inText);
 		virtual void mCopyTextSensitive(const QString& inText,int inExpireTime);
 		virtual QString mPastText(void);
 		virtual QString mPastTextSensitive(void);
+
+	private:
+
+		QByteArray pSensitiveToken;
 };
 
 } // namespace ARB

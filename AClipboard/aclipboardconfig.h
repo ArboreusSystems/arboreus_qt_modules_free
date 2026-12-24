@@ -33,8 +33,9 @@ class AClipboardConfig {
 
 	public:
 
-		int AClipboardConfig_DefaultExpireTime(void);
+		virtual ~AClipboardConfig(void) = default;
 
+		virtual int AClipboardConfig_DefaultExpireTime(void) = 0;
 };
 
 } // namespace ARB

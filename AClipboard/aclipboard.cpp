@@ -10,8 +10,34 @@
 // Class header
 #include "aclipboard.h"
 
+// Drivers
+#include <aclipboarddriver.h>
+#if defined(Q_OS_IOS)
+#include <aclipboarddriverios.h>
+#elif defined(Q_OS_ANDROID)
+#include <aclipboarddriverandroid.h>
+#elif defined(Q_OS_MACOS)
+#include <aclipboarddrivermacos.h>
+#endif
+
 // Namespace
 using namespace ARB;
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+static int fAClipboard_ExpireTime(int inSeconds) {
+
+	if (inSeconds >= 0) return inSeconds;
+
+	_A_WARNING << "AClipboard negative expire time" << inSeconds << "replaced with 0, no expiry";
+	return 0;
+}
 
 
 // -----------
@@ -33,6 +59,8 @@ AClipboard::AClipboard(QObject* parent) : QObject(parent) {
 	pDriver = new AClipboardDriver(this);
 #endif
 
+	mQuitHook();
+
 	_A_DEBUG << "AClipboard created with driver" << pDriver->pSignature;
 }
 
@@ -46,9 +74,7 @@ AClipboard::AClipboard(QObject* parent) : QObject(parent) {
 
 AClipboard::~AClipboard(void) {
 
-	mClear();
-
-#if DEBUG
+#ifdef QT_DEBUG
 	_A_DEBUG << "AClipboard deleted";
 #endif
 }
@@ -63,8 +89,41 @@ AClipboard::~AClipboard(void) {
 
 AClipboard& AClipboard::mInstance(void) {
 
-	static AClipboard oInstance;
-	return oInstance;
+	static AClipboard* oInstance = new AClipboard();
+	return *oInstance;
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+void AClipboard::mQuitHook(void) {
+
+	QCoreApplication* oApplication = QCoreApplication::instance();
+	if (!oApplication) return;
+
+	connect(
+		oApplication,&QCoreApplication::aboutToQuit,
+		this,&AClipboard::mOnAboutToQuit,
+		static_cast<Qt::ConnectionType>(Qt::DirectConnection | Qt::UniqueConnection)
+	);
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+void AClipboard::mOnAboutToQuit(void) {
+
+	pDriver->mClearSensitive();
 }
 
 
@@ -77,7 +136,14 @@ AClipboard& AClipboard::mInstance(void) {
 
 void AClipboard::mInit(QObject* inConfig) {
 
+	mQuitHook();
+
 	pConfig = qobject_cast<AClipboardConfig*>(inConfig);
+	if (pConfig) {
+		mSetExpireTime(pConfig->AClipboardConfig_DefaultExpireTime());
+	} else if (inConfig) {
+		_A_WARNING << "AClipboard config object doesn't implement AClipboardConfig, ignored";
+	}
 
 	_A_DEBUG << "AClipboard initiated";
 
@@ -120,7 +186,7 @@ void AClipboard::mCopyText(QString inText) {
 
 void AClipboard::mCopyTextSensitive(QString inText) {
 
-	pDriver->mCopyTextSensitive(inText,pExpireTime);
+	mCopyTextSensitiveWithExpire(inText,pExpireTime);
 }
 
 
@@ -133,7 +199,8 @@ void AClipboard::mCopyTextSensitive(QString inText) {
 
 void AClipboard::mCopyTextSensitiveWithExpire(QString inText,int inExpireTime) {
 
-	pDriver->mCopyTextSensitive(inText,inExpireTime);
+	mQuitHook();
+	pDriver->mCopyTextSensitive(inText,fAClipboard_ExpireTime(inExpireTime));
 }
 
 
@@ -185,5 +252,5 @@ int AClipboard::mGetExpireTime(void) {
 
 void AClipboard::mSetExpireTime(int inSeconds) {
 
-	pExpireTime = inSeconds;
+	pExpireTime = fAClipboard_ExpireTime(inSeconds);
 }

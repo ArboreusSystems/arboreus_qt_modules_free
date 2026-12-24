@@ -17,9 +17,14 @@
 //  application manifest by Gradle.
 //
 //  Destruction: when the Qt activity finishes (back from the root
-//  screen, QCoreApplication::quit(), Activity.finish()), the clipboard is
-//  cleared right away through Application.ActivityLifecycleCallbacks,
-//  whatever expiry is pending for its content.
+//  screen, QCoreApplication::quit(), Activity.finish()), a sensitive clip
+//  is cleared right away through Application.ActivityLifecycleCallbacks,
+//  whatever expiry is pending for it. Any other clip is left alone.
+//
+//  Exceptions: ClipboardManager reports system side failures (too large
+//  binder transaction, dead system process) as plain RuntimeException and
+//  refusals as SecurityException, so RuntimeException is caught around
+//  its calls.
 //
 //  Minified builds: JNI entry points and ExpireReceiver are kept by the
 //  R8 / ProGuard rules of Driver/Android/consumer-rules.pro (proguard.txt
@@ -40,7 +45,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.text.TextUtils;
@@ -64,6 +72,14 @@ public final class AClipboardDriverAndroidNative {
 	private static final int cExpireRequest = 0x41434C50;
 
 	private static boolean gExpireReceiverChecked = false;
+
+	// In-process expiry alarm, null when none is pending
+	private static AlarmManager.OnAlarmListener gExpireListener = null;
+
+	// Last sensitive clip set by this process. Its timestamp is 0 when it
+	// could not be read back.
+	private static boolean gSensitive = false;
+	private static long gSensitiveTimestamp = 0;
 
 	// Destruction hook, registered once per process
 	private static DestroyCallbacks gDestroyCallbacks = null;
@@ -90,23 +106,23 @@ public final class AClipboardDriverAndroidNative {
 			ClipboardManager oManager = fManager(inContext);
 			if (oManager == null) return;
 
-			long oTimestamp = inIntent.getLongExtra(cExpireTimestamp, 0);
-			long oCurrent = fTimestamp(oManager);
-			if (oTimestamp != 0 && oCurrent != 0 && oCurrent != oTimestamp) return;
-
-			fClear(oManager);
+			fExpire(inContext, oManager, inIntent.getLongExtra(cExpireTimestamp, 0));
 		}
 	}
 
 
 	// ----------------------------------------
-	// Destruction hook: the clipboard is cleared at once when the Qt
+	// Destruction hook: a sensitive clip is cleared at once when the Qt
 	// activity (the activity class the library was first called from)
 	// is destroyed because it finishes, not on a configuration change
 	// recreation nor when the system reclaims a background activity.
-	// Any pending expiry is cancelled with it (mClear). A process killed
-	// without onDestroy (swiped away in the background, low memory) is
-	// left to the expiry alarm.
+	// Any pending expiry is cancelled with it. A process killed without
+	// onDestroy (swiped away in the background, low memory) is left to the
+	// expiry alarm.
+	// The clip can be identified only while the app has the focus, which is
+	// gone in onActivityDestroyed: a clip replaced by another app is
+	// noticed in onActivityPaused and onActivityResumed, when it can be read
+	// there.
 
 	private static final class DestroyCallbacks implements Application.ActivityLifecycleCallbacks {
 
@@ -124,13 +140,23 @@ public final class AClipboardDriverAndroidNative {
 			if (inActivity.getClass() != pActivityClass) return;
 			if (!inActivity.isFinishing() || inActivity.isChangingConfigurations()) return;
 
-			mClear(pContext);
+			mClearSensitive(pContext);
 		}
 
 		@Override public void onActivityCreated(Activity inActivity, Bundle inState) {}
 		@Override public void onActivityStarted(Activity inActivity) {}
-		@Override public void onActivityResumed(Activity inActivity) {}
-		@Override public void onActivityPaused(Activity inActivity) {}
+		@Override
+		public void onActivityResumed(Activity inActivity) {
+
+			if (inActivity.getClass() == pActivityClass) fSensitiveCheck(pContext);
+		}
+
+		@Override
+		public void onActivityPaused(Activity inActivity) {
+
+			if (inActivity.getClass() == pActivityClass) fSensitiveCheck(pContext);
+		}
+
 		@Override public void onActivityStopped(Activity inActivity) {}
 		@Override public void onActivitySaveInstanceState(Activity inActivity, Bundle inState) {}
 	}
@@ -158,6 +184,13 @@ public final class AClipboardDriverAndroidNative {
 		return (ClipboardManager) inContext.getSystemService(Context.CLIPBOARD_SERVICE);
 	}
 
+	// Alarms outlive the activity: they are bound to the application
+	private static Context fApplicationContext(Context inContext) {
+
+		Context oApplication = inContext.getApplicationContext();
+		return oApplication == null ? inContext : oApplication;
+	}
+
 	private static ClipData fSensitiveClip(CharSequence inText) {
 
 		ClipData oClip = ClipData.newPlainText(cLabelSensitive, inText);
@@ -175,38 +208,89 @@ public final class AClipboardDriverAndroidNative {
 		try {
 			ClipDescription oDescription = inManager.getPrimaryClipDescription();
 			return oDescription == null ? 0 : oDescription.getTimestamp();
-		} catch (SecurityException oException) {
+		} catch (RuntimeException oException) {
 			return 0;
 		}
 	}
 
 	// Removes the primary clip. If the clip is still there (vendor
-	// implementation ignoring the call), it is replaced with an empty
-	// clip marked as sensitive. Writing is allowed in the background,
+	// implementation refusing or ignoring the call), it is replaced with an
+	// empty clip marked as sensitive. Writing is allowed in the background,
 	// reading is not (Android 10+): there the check is skipped.
-	private static void fClear(ClipboardManager inManager) {
-
-		inManager.clearPrimaryClip();
+	private static boolean fClear(ClipboardManager inManager) {
 
 		boolean oLeft = false;
 		try {
+			inManager.clearPrimaryClip();
 			oLeft = inManager.hasPrimaryClip();
-		} catch (SecurityException oException) {
-			oLeft = false;
+		} catch (RuntimeException oException) {
+			Log.w(cTag, "Can't clear the clipboard: " + oException.getClass().getSimpleName());
+			oLeft = true;
 		}
-		if (oLeft) {
+		if (!oLeft) return true;
+
+		try {
 			inManager.setPrimaryClip(fSensitiveClip(""));
+			return true;
+		} catch (RuntimeException oException) {
+			Log.w(cTag, "Can't replace the clipboard content: " + oException.getClass().getSimpleName());
+			return false;
 		}
+	}
+
+	private static synchronized void fSensitiveForget() {
+
+		gSensitive = false;
+		gSensitiveTimestamp = 0;
+	}
+
+	// Forgets the sensitive clip, with its pending expiry, if another clip
+	// is known to have replaced it. When the clipboard can't be read (no
+	// focus) it is assumed to be still there.
+	private static synchronized boolean fSensitiveCheck(Context inContext) {
+
+		if (!gSensitive) return false;
+
+		ClipboardManager oManager = fManager(inContext);
+		if (oManager == null) return false;
+
+		if (fReplaced(oManager, gSensitiveTimestamp)) {
+			fSensitiveForget();
+			fExpireCancel(inContext);
+			return false;
+		}
+		return true;
+	}
+
+	private static boolean fReplaced(ClipboardManager inManager, long inTimestamp) {
+
+		long oCurrent = fTimestamp(inManager);
+		return inTimestamp != 0 && oCurrent != 0 && oCurrent != inTimestamp;
+	}
+
+	// Expiry time reached (in-process or broadcast alarm, whichever comes
+	// first). After a failed clear the state is kept: the other alarm and
+	// the destruction hook try again.
+	private static synchronized void fExpire(Context inContext, ClipboardManager inManager, long inTimestamp) {
+
+		// Late alarm of an older sensitive clip: the newer one has its own
+		if (gSensitive && gSensitiveTimestamp != inTimestamp) return;
+
+		if (!fReplaced(inManager, inTimestamp) && !fClear(inManager)) return;
+
+		fSensitiveForget();
+		fExpireCancel(inContext);
 	}
 
 	private static PendingIntent fExpireIntent(Context inContext, long inTimestamp, int inFlags) {
 
-		Intent oIntent = new Intent(inContext, ExpireReceiver.class);
+		Context oContext = fApplicationContext(inContext);
+		Intent oIntent = new Intent(oContext, ExpireReceiver.class);
 		oIntent.setAction(cExpireAction);
 		oIntent.putExtra(cExpireTimestamp, inTimestamp);
 
 		return PendingIntent.getBroadcast(
-			inContext, cExpireRequest, oIntent, inFlags | PendingIntent.FLAG_IMMUTABLE
+			oContext, cExpireRequest, oIntent, inFlags | PendingIntent.FLAG_IMMUTABLE
 		);
 	}
 
@@ -226,35 +310,88 @@ public final class AClipboardDriverAndroidNative {
 
 	private static synchronized void fExpireCancel(Context inContext) {
 
+		AlarmManager oAlarms = fApplicationContext(inContext).getSystemService(AlarmManager.class);
+
+		if (gExpireListener != null) {
+			if (oAlarms != null) oAlarms.cancel(gExpireListener);
+			gExpireListener = null;
+		}
+
 		PendingIntent oIntent = fExpireIntent(inContext, 0, PendingIntent.FLAG_NO_CREATE);
 		if (oIntent == null) return;
 
-		AlarmManager oAlarms = inContext.getSystemService(AlarmManager.class);
 		if (oAlarms != null) oAlarms.cancel(oIntent);
 		oIntent.cancel();
 	}
 
-	// Inexact alarm allowed in Doze (no exact alarm permission needed):
-	// the system may deliver it somewhat later than inExpireTime under
-	// battery optimization, never earlier.
-	private static synchronized void fExpireSchedule(Context inContext, ClipboardManager inManager, int inExpireTime) {
+	// Two alarms, the first one delivered clears the clip:
+	// - a broadcast, delivered also in Doze and after the process was killed.
+	//   Exact where the system allows it: always on Android 11, later only
+	//   if the application holds SCHEDULE_EXACT_ALARM or USE_EXACT_ALARM (its
+	//   own decision, see AndroidManifest.xml). Else inexact: it may come
+	//   minutes late;
+	// - an in-process listener, exact without any permission, but deferred
+	//   in Doze and lost with the process. It covers the usual short expiry,
+	//   over before the device enters Doze.
+	private static synchronized void fExpireSchedule(Context inContext, int inExpireTime, long inTimestamp) {
 
 		fExpireCancel(inContext);
 		if (inExpireTime <= 0) return;
 
 		fExpireCheckReceiver(inContext);
 
-		AlarmManager oAlarms = inContext.getSystemService(AlarmManager.class);
+		final Context oContext = fApplicationContext(inContext);
+		AlarmManager oAlarms = oContext.getSystemService(AlarmManager.class);
 		if (oAlarms == null) return;
 
-		PendingIntent oIntent = fExpireIntent(
-			inContext, fTimestamp(inManager), PendingIntent.FLAG_UPDATE_CURRENT
-		);
-		oAlarms.setAndAllowWhileIdle(
-			AlarmManager.ELAPSED_REALTIME_WAKEUP,
-			SystemClock.elapsedRealtime() + inExpireTime * 1000L,
-			oIntent
-		);
+		long oTime = SystemClock.elapsedRealtime() + inExpireTime * 1000L;
+
+		try {
+			fExpireScheduleBroadcast(oAlarms, oTime, fExpireIntent(
+				oContext, inTimestamp, PendingIntent.FLAG_UPDATE_CURRENT
+			));
+		} catch (RuntimeException oException) {
+			Log.w(cTag, "Can't schedule the expiry broadcast: " + oException.getClass().getSimpleName());
+		}
+
+		AlarmManager.OnAlarmListener oListener = new AlarmManager.OnAlarmListener() {
+			@Override
+			public void onAlarm() {
+				fExpireListener(this, oContext, inTimestamp);
+			}
+		};
+		try {
+			oAlarms.setExact(
+				AlarmManager.ELAPSED_REALTIME_WAKEUP, oTime, cTag, oListener,
+				new Handler(Looper.getMainLooper())
+			);
+			gExpireListener = oListener;
+		} catch (RuntimeException oException) {
+			Log.w(cTag, "Can't schedule the in-process expiry: " + oException.getClass().getSimpleName());
+		}
+	}
+
+	private static void fExpireScheduleBroadcast(AlarmManager inAlarms, long inTime, PendingIntent inIntent) {
+
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || inAlarms.canScheduleExactAlarms()) {
+			try {
+				inAlarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, inTime, inIntent);
+				return;
+			} catch (SecurityException oException) {
+				// Permission revoked meanwhile: inexact alarm below
+			}
+		}
+		inAlarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, inTime, inIntent);
+	}
+
+	// A listener already queued when it was cancelled is ignored
+	private static synchronized void fExpireListener(AlarmManager.OnAlarmListener inListener, Context inContext, long inTimestamp) {
+
+		if (gExpireListener != inListener) return;
+		gExpireListener = null;
+
+		ClipboardManager oManager = fManager(inContext);
+		if (oManager != null) fExpire(inContext, oManager, inTimestamp);
 	}
 
 
@@ -273,31 +410,53 @@ public final class AClipboardDriverAndroidNative {
 
 	// ----------------------------------------
 	// Clear: removes the primary clip at once, a sensitive one with a
-	// pending expiry included, and cancels that expiry.
+	// pending expiry included, and cancels that expiry. If the system
+	// refuses, returns false and leaves the expiry pending.
 
-	public static boolean mClear(Context inContext) {
+	public static synchronized boolean mClear(Context inContext) {
 
 		ClipboardManager oManager = fManager(inContext);
 		if (oManager == null) return false;
 
+		if (!fClear(oManager)) return false;
+
+		fSensitiveForget();
 		fExpireCancel(inContext);
-		fClear(oManager);
 		return true;
 	}
 
 
 	// ----------------------------------------
-	// Regular copy: replaces a sensitive clip, its pending expiry is
-	// cancelled.
+	// Clear sensitive: as Clear, only if a sensitive clip was set by this
+	// process and no other clip is known to have replaced it. Returns true
+	// if it was cleared.
 
-	public static boolean mCopyText(Context inContext, String inText) {
+	public static synchronized boolean mClearSensitive(Context inContext) {
+
+		if (inContext == null) return false;
+		return fSensitiveCheck(inContext) && mClear(inContext);
+	}
+
+
+	// ----------------------------------------
+	// Regular copy: replaces a sensitive clip, its pending expiry is
+	// cancelled. Returns false, leaving the clipboard and that expiry as
+	// they are, if the system refuses the clip (e.g. too large).
+
+	public static synchronized boolean mCopyText(Context inContext, String inText) {
 
 		ClipboardManager oManager = fManager(inContext);
 		if (oManager == null || inText == null) return false;
 
 		fDestroyRegister(inContext);
+		try {
+			oManager.setPrimaryClip(ClipData.newPlainText(cLabelText, inText));
+		} catch (RuntimeException oException) {
+			Log.w(cTag, "Can't copy text: " + oException.getClass().getSimpleName());
+			return false;
+		}
+		fSensitiveForget();
 		fExpireCancel(inContext);
-		oManager.setPrimaryClip(ClipData.newPlainText(cLabelText, inText));
 		return true;
 	}
 
@@ -311,7 +470,7 @@ public final class AClipboardDriverAndroidNative {
 	// With inExpireTime (seconds) above 0 the clip is cleared after that
 	// time by ExpireReceiver, even if the app is closed meanwhile.
 
-	public static boolean mCopyTextSensitive(Context inContext, char[] inText, int inExpireTime) {
+	public static synchronized boolean mCopyTextSensitive(Context inContext, char[] inText, int inExpireTime) {
 
 		try {
 			ClipboardManager oManager = fManager(inContext);
@@ -319,8 +478,13 @@ public final class AClipboardDriverAndroidNative {
 
 			fDestroyRegister(inContext);
 			oManager.setPrimaryClip(fSensitiveClip(CharBuffer.wrap(inText)));
-			fExpireSchedule(inContext, oManager, inExpireTime);
+			gSensitive = true;
+			gSensitiveTimestamp = fTimestamp(oManager);
+			fExpireSchedule(inContext, inExpireTime, gSensitiveTimestamp);
 			return true;
+		} catch (RuntimeException oException) {
+			Log.w(cTag, "Can't copy sensitive text: " + oException.getClass().getSimpleName());
+			return false;
 		} finally {
 			if (inText != null) Arrays.fill(inText, '\0');
 		}
@@ -328,43 +492,58 @@ public final class AClipboardDriverAndroidNative {
 
 
 	// ----------------------------------------
-	// Regular paste: first item coerced to text
+	// Regular paste: first item coerced to text. Null when the clip can't
+	// be read, e.g. a content URI the app has no access to.
 
 	public static String mPastText(Context inContext) {
 
 		ClipboardManager oManager = fManager(inContext);
-		if (oManager == null || !oManager.hasPrimaryClip()) return null;
+		if (oManager == null) return null;
 
-		ClipData oClip = oManager.getPrimaryClip();
-		if (oClip == null || oClip.getItemCount() <= 0) return null;
+		try {
+			ClipData oClip = oManager.getPrimaryClip();
+			if (oClip == null || oClip.getItemCount() <= 0) return null;
 
-		CharSequence oText = oClip.getItemAt(0).coerceToText(inContext);
-		return oText == null ? null : oText.toString();
+			CharSequence oText = oClip.getItemAt(0).coerceToText(inContext);
+			return oText == null ? null : oText.toString();
+		} catch (RuntimeException oException) {
+			Log.w(cTag, "Can't paste text: " + oException.getClass().getSimpleName());
+			return null;
+		}
 	}
 
 
 	// ----------------------------------------
-	// Sensitive paste: text clips only, the item's own text only (no
+	// Sensitive paste: text/plain clips only, the item's own text only (no
 	// coerceToText, so no content URI / intent resolving through other
 	// apps' providers). Returned as char[] so the caller can zero it.
-	// The clipboard is cleared right after reading.
+	// The clipboard is cleared right after reading; synchronized with the
+	// copy functions, so a text copied meanwhile by another thread is not
+	// the one cleared.
 
-	public static char[] mPastTextSensitive(Context inContext) {
+	public static synchronized char[] mPastTextSensitive(Context inContext) {
 
 		ClipboardManager oManager = fManager(inContext);
-		if (oManager == null || !oManager.hasPrimaryClip()) return null;
+		if (oManager == null) return null;
 
-		ClipDescription oDescription = oManager.getPrimaryClipDescription();
-		if (oDescription == null || !oDescription.hasMimeType("text/*")) return null;
+		char[] oOutput = null;
+		try {
+			ClipDescription oDescription = oManager.getPrimaryClipDescription();
+			if (oDescription == null || !oDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)) return null;
 
-		ClipData oClip = oManager.getPrimaryClip();
-		if (oClip == null || oClip.getItemCount() <= 0) return null;
+			ClipData oClip = oManager.getPrimaryClip();
+			if (oClip == null || oClip.getItemCount() <= 0) return null;
 
-		CharSequence oText = oClip.getItemAt(0).getText();
-		if (oText == null) return null;
+			CharSequence oText = oClip.getItemAt(0).getText();
+			if (oText == null) return null;
 
-		char[] oOutput = new char[oText.length()];
-		TextUtils.getChars(oText, 0, oText.length(), oOutput, 0);
+			oOutput = new char[oText.length()];
+			TextUtils.getChars(oText, 0, oText.length(), oOutput, 0);
+		} catch (RuntimeException oException) {
+			Log.w(cTag, "Can't paste sensitive text: " + oException.getClass().getSimpleName());
+			if (oOutput != null) Arrays.fill(oOutput, '\0');
+			return null;
+		}
 
 		mClear(inContext);
 		return oOutput;

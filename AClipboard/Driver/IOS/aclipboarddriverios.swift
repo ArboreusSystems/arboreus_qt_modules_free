@@ -22,8 +22,9 @@
 //  our control and are zeroed on release.
 //
 //  Destruction: fAClipboardDriverIOS_Register installs a
-//  UIApplication.willTerminateNotification observer clearing the
-//  pasteboard at once, items with a pending expirationDate included.
+//  UIApplication.willTerminateNotification observer clearing a sensitive
+//  copy at once, whatever its expirationDate. The pasteboard is left
+//  alone when it holds anything else (changeCount moved).
 //  iOS posts it when a running (foreground or background, not
 //  suspended) app terminates; a suspended app is killed without notice,
 //  then the expirationDate of sensitive items applies.
@@ -83,6 +84,11 @@ private func fAClipboardOnMain<T: Sendable>(_ inBody: @MainActor () -> T) -> T {
 	}
 }
 
+// changeCount right after the last sensitive copy, nil when there is none
+// (never copied, cleared or replaced through this library)
+@MainActor
+private var gAClipboardSensitiveChangeCount: Int? = nil;
+
 // Removes every item at once, items with a pending expirationDate
 // included. numberOfItems, like hasStrings, does not trigger the paste
 // prompt: if anything is left, the items are reset again.
@@ -93,6 +99,19 @@ private func fAClipboardClearOnMain() {
 	oPasteboard.setItems([], options: [.localOnly: true]);
 	if oPasteboard.numberOfItems > 0 {
 		oPasteboard.items = [];
+	}
+	gAClipboardSensitiveChangeCount = nil;
+}
+
+// Clears only if the sensitive copy is still on the pasteboard. Reading
+// changeCount does not trigger the paste prompt.
+@MainActor
+private func fAClipboardClearSensitiveOnMain() {
+
+	guard let oChangeCount = gAClipboardSensitiveChangeCount else { return; }
+	gAClipboardSensitiveChangeCount = nil;
+	if UIPasteboard.general.changeCount == oChangeCount {
+		fAClipboardClearOnMain();
 	}
 }
 
@@ -113,7 +132,7 @@ private func fAClipboardRegisterOnMain() {
 	gAClipboardTerminateObserver = NotificationCenter.default.addObserver(
 		forName: UIApplication.willTerminateNotification, object: nil, queue: nil
 	) { _ in
-		fAClipboardDriverIOS_Clear();
+		fAClipboardDriverIOS_ClearSensitive();
 	};
 }
 
@@ -155,6 +174,19 @@ public func fAClipboardDriverIOS_Clear() {
 
 
 // ----------------------------------------
+// Clear sensitive: as Clear, only if the last sensitive copy is still on
+// the pasteboard
+
+@_cdecl("fAClipboardDriverIOS_ClearSensitive")
+public func fAClipboardDriverIOS_ClearSensitive() {
+
+	fAClipboardOnMain {
+		fAClipboardClearSensitiveOnMain();
+	}
+}
+
+
+// ----------------------------------------
 // Regular copy
 
 @_cdecl("fAClipboardDriverIOS_CopyText")
@@ -163,6 +195,7 @@ public func fAClipboardDriverIOS_CopyText(_ inText: UnsafePointer<UInt16>?, _ in
 	let oText = fAClipboardString(inText, inLength);
 	fAClipboardOnMain {
 		UIPasteboard.general.string = oText;
+		gAClipboardSensitiveChangeCount = nil;
 	}
 }
 
@@ -184,6 +217,7 @@ public func fAClipboardDriverIOS_CopyTextSensitive(_ inText: UnsafePointer<UInt1
 			oOptions[.expirationDate] = Date().addingTimeInterval(TimeInterval(inExpireTime));
 		}
 		UIPasteboard.general.setItems([oItem], options: oOptions);
+		gAClipboardSensitiveChangeCount = UIPasteboard.general.changeCount;
 	}
 }
 
@@ -210,7 +244,10 @@ public func fAClipboardDriverIOS_PastText(_ inOutLength: UnsafeMutablePointer<In
 // ----------------------------------------
 // Sensitive paste: plain text items only (a copied URL or rich text is
 // not read), the pasteboard is cleared right after reading. The type
-// check, like hasStrings, does not trigger the iOS paste prompt.
+// check, like hasStrings, does not trigger the iOS paste prompt. When the
+// user denies the paste, string is nil and the pasteboard is left as is.
+// Reading may wait for the prompt: content that replaced the item
+// meanwhile (changeCount moved) is not cleared.
 
 @_cdecl("fAClipboardDriverIOS_PastTextSensitive")
 public func fAClipboardDriverIOS_PastTextSensitive(_ inOutLength: UnsafeMutablePointer<Int>?) -> UnsafeMutablePointer<UInt16>? {
@@ -219,8 +256,11 @@ public func fAClipboardDriverIOS_PastTextSensitive(_ inOutLength: UnsafeMutableP
 	let oText: String? = fAClipboardOnMain {
 		let oPasteboard = UIPasteboard.general;
 		guard oPasteboard.contains(pasteboardTypes: cAClipboardPlainTextTypes) else { return nil; }
-		let oValue = oPasteboard.string;
-		fAClipboardClearOnMain();
+		let oBefore = oPasteboard.changeCount;
+		guard let oValue = oPasteboard.string else { return nil; }
+		if oPasteboard.changeCount == oBefore {
+			fAClipboardClearOnMain();
+		}
 		return oValue;
 	}
 	guard let oText else { return nil; }

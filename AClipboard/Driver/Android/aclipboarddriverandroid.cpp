@@ -102,6 +102,28 @@ void AClipboardDriverAndroid::mClear(void) {
 /*!
 	\fn
 
+	Clears the clipboard, and cancels the pending expiry, only if it
+	still holds the sensitive text this driver copied.
+*/
+
+void AClipboardDriverAndroid::mClearSensitive(void) {
+
+	QJniObject oContext = fAClipboardDriverAndroid_Context();
+	if (!oContext.isValid()) return;
+
+	QJniObject::callStaticMethod<jboolean>(
+		_A_ACLIPBOARD_ANDROID_JAVA_CLASS,
+		"mClearSensitive",
+		"(Landroid/content/Context;)Z",
+		oContext.object()
+	);
+}
+
+
+// -----------
+/*!
+	\fn
+
 	Doc.
 */
 
@@ -112,13 +134,14 @@ void AClipboardDriverAndroid::mCopyText(const QString& inText) {
 
 	QJniObject oText = QJniObject::fromString(inText);
 
-	QJniObject::callStaticMethod<jboolean>(
+	jboolean oResult = QJniObject::callStaticMethod<jboolean>(
 		_A_ACLIPBOARD_ANDROID_JAVA_CLASS,
 		"mCopyText",
 		"(Landroid/content/Context;Ljava/lang/String;)Z",
 		oContext.object(),
 		oText.object<jstring>()
 	);
+	if (!oResult) _A_WARNING << "AClipboardDriverAndroid can't copy text";
 }
 
 
@@ -138,7 +161,7 @@ void AClipboardDriverAndroid::mCopyTextSensitive(const QString& inText,int inExp
 	const jsize oLength = static_cast<jsize>(inText.size());
 
 	jcharArray oArray = oEnvironment->NewCharArray(oLength);
-	if (!oArray || oEnvironment.checkAndClearExceptions()) {
+	if (oEnvironment.checkAndClearExceptions() || !oArray) {
 		_A_WARNING << "AClipboardDriverAndroid can't allocate Java buffer";
 		return;
 	}
@@ -147,6 +170,11 @@ void AClipboardDriverAndroid::mCopyTextSensitive(const QString& inText,int inExp
 		oEnvironment->SetCharArrayRegion(
 			oArray,0,oLength,reinterpret_cast<const jchar*>(inText.utf16())
 		);
+		if (oEnvironment.checkAndClearExceptions()) {
+			_A_WARNING << "AClipboardDriverAndroid can't fill Java buffer";
+			oEnvironment->DeleteLocalRef(oArray);
+			return;
+		}
 	}
 
 	jboolean oResult = QJniObject::callStaticMethod<jboolean>(
@@ -160,7 +188,12 @@ void AClipboardDriverAndroid::mCopyTextSensitive(const QString& inText,int inExp
 
 	oEnvironment->DeleteLocalRef(oArray);
 
-	_A_DEBUG << "AClipboardDriverAndroid sensitive text copied:" << bool(oResult);
+	if (!oResult) {
+		_A_WARNING << "AClipboardDriverAndroid can't copy sensitive text";
+		return;
+	}
+
+	_A_DEBUG << "AClipboardDriverAndroid sensitive text copied";
 }
 
 
@@ -210,7 +243,7 @@ QString AClipboardDriverAndroid::mPastTextSensitive(void) {
 	QJniEnvironment oEnvironment;
 	jcharArray oArray = oResult.object<jcharArray>();
 	const jsize oLength = oEnvironment->GetArrayLength(oArray);
-	if (oLength <= 0) return QString();
+	if (oEnvironment.checkAndClearExceptions() || oLength <= 0) return QString();
 
 	jchar* oChars = oEnvironment->GetCharArrayElements(oArray,nullptr);
 	if (!oChars) {
@@ -218,10 +251,18 @@ QString AClipboardDriverAndroid::mPastTextSensitive(void) {
 		return QString();
 	}
 
-	QString oOutput(reinterpret_cast<const QChar*>(oChars),static_cast<qsizetype>(oLength));
+	// Zeroes the Java array and releases it, also when QString throws
+	// std::bad_alloc
+	struct AElementsGuard {
+		JNIEnv* pEnvironment;
+		jcharArray pArray;
+		jchar* pChars;
+		jsize pLength;
+		~AElementsGuard(void) {
+			std::fill(pChars,pChars + pLength,jchar(0));
+			pEnvironment->ReleaseCharArrayElements(pArray,pChars,0);
+		}
+	} oGuard{oEnvironment.jniEnv(),oArray,oChars,oLength};
 
-	std::fill(oChars,oChars + oLength,jchar(0));
-	oEnvironment->ReleaseCharArrayElements(oArray,oChars,0);
-
-	return oOutput;
+	return QString(reinterpret_cast<const QChar*>(oChars),static_cast<qsizetype>(oLength));
 }

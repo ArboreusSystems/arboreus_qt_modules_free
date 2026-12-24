@@ -24,17 +24,22 @@ using namespace ARB;
 /*!
 	\fn
 
-	Doc.
+	Copies a Swift owned UTF-16 buffer into QString and releases
+	(zeroes and frees) the buffer, also when QString throws
+	std::bad_alloc.
 */
 
 static QString fAClipboardDriverMacOS_Take(uint16_t* inBuffer,intptr_t inLength) {
 
 	if (!inBuffer) return QString();
 
-	QString oOutput(reinterpret_cast<const QChar*>(inBuffer),static_cast<qsizetype>(inLength));
-	fAClipboardDriverMacOS_Free(inBuffer,inLength);
+	struct ABufferGuard {
+		uint16_t* pBuffer;
+		intptr_t pLength;
+		~ABufferGuard(void) { fAClipboardDriverMacOS_Free(pBuffer,pLength); }
+	} oGuard{inBuffer,inLength};
 
-	return oOutput;
+	return QString(reinterpret_cast<const QChar*>(inBuffer),static_cast<qsizetype>(inLength));
 }
 
 
@@ -64,7 +69,7 @@ AClipboardDriverMacOS::AClipboardDriverMacOS(QObject* parent) : AClipboardDriver
 
 AClipboardDriverMacOS::~AClipboardDriverMacOS(void) {
 
-#if DEBUG
+#ifdef QT_DEBUG
 	_A_DEBUG << "AClipboardDriverMacOS deleted";
 #endif
 }
@@ -81,9 +86,23 @@ void AClipboardDriverMacOS::mClear(void) {
 
 	fAClipboardDriverMacOS_Clear();
 
-#if DEBUG
+#ifdef QT_DEBUG
 	_A_DEBUG << "AClipboardDriverMacOS clipboard cleared";
 #endif
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Clears the pasteboard only if it still holds the sensitive text this
+	driver copied.
+*/
+
+void AClipboardDriverMacOS::mClearSensitive(void) {
+
+	fAClipboardDriverMacOS_ClearSensitive();
 }
 
 
@@ -112,11 +131,16 @@ void AClipboardDriverMacOS::mCopyText(const QString& inText) {
 
 void AClipboardDriverMacOS::mCopyTextSensitive(const QString& inText,int inExpireTime) {
 
-	fAClipboardDriverMacOS_CopyTextSensitive(
+	const bool oResult = fAClipboardDriverMacOS_CopyTextSensitive(
 		reinterpret_cast<const uint16_t*>(inText.utf16()),
 		static_cast<intptr_t>(inText.size()),
 		static_cast<intptr_t>(inExpireTime)
 	);
+
+	if (!oResult) {
+		_A_WARNING << "AClipboardDriverMacOS can't write sensitive text";
+		return;
+	}
 
 	_A_DEBUG << "AClipboardDriverMacOS sensitive text copied";
 }

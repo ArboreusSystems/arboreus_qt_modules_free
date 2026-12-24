@@ -42,7 +42,7 @@ AClipboardDriver::AClipboardDriver(QObject* parent)	: QObject(parent) {
 
 AClipboardDriver::~AClipboardDriver(void) {
 
-#if DEBUG
+#ifdef QT_DEBUG
 	_A_DEBUG << "AClipboardDriver deleted";
 #endif
 }
@@ -59,6 +59,26 @@ void AClipboardDriver::mClear(void) {
 
 	QClipboard* oClipboard = QGuiApplication::clipboard();
 	if (oClipboard) oClipboard->clear(QClipboard::Clipboard);
+	pSensitiveToken.clear();
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+void AClipboardDriver::mClearSensitive(void) {
+
+	if (pSensitiveToken.isEmpty()) return;
+
+	QClipboard* oClipboard = QGuiApplication::clipboard();
+	const QMimeData* oData = oClipboard ? oClipboard->mimeData(QClipboard::Clipboard) : nullptr;
+	if (oData && oData->data(_A_ACLIPBOARD_MIME_TOKEN) == pSensitiveToken) mClear();
+
+	pSensitiveToken.clear();
 }
 
 
@@ -73,6 +93,7 @@ void AClipboardDriver::mCopyText(const QString& inText) {
 
 	QClipboard* oClipboard = QGuiApplication::clipboard();
 	if (oClipboard) oClipboard->setText(inText,QClipboard::Clipboard);
+	pSensitiveToken.clear();
 }
 
 
@@ -88,7 +109,16 @@ void AClipboardDriver::mCopyTextSensitive(const QString& inText,int inExpireTime
 	Q_UNUSED(inExpireTime);
 
 	_A_INFO << "AClipboardDriver no native sensitive copy on this platform, regular copy used, no expiry";
-	mCopyText(inText);
+
+	QClipboard* oClipboard = QGuiApplication::clipboard();
+	if (!oClipboard) return;
+
+	const QByteArray oToken = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+	QMimeData* oData = new QMimeData();
+	oData->setText(inText);
+	oData->setData(_A_ACLIPBOARD_MIME_TOKEN,oToken);
+	oClipboard->setMimeData(oData,QClipboard::Clipboard);
+	pSensitiveToken = oToken;
 }
 
 

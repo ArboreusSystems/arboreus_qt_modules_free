@@ -41,6 +41,7 @@ class AClipboardDriverAndroid : public AClipboardDriver {
 		virtual ~AClipboardDriverAndroid(void);
 
 		void mClear(void) override;
+		void mClearSensitive(void) override;
 		void mCopyText(const QString& inText) override;
 		void mCopyTextSensitive(const QString& inText,int inExpireTime) override;
 		QString mPastText(void) override;
