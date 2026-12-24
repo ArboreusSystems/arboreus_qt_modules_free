@@ -27,7 +27,7 @@
 #include <aclipboardconfig.h>
 
 // Constants and definitions
-#define A_CLIPBOARD_EXPIRE_TIME_DEFAULT 60
+#define _A_CLIPBOARD_EXPIRE_TIME_DEFAULT 60
 
 // Namesapces
 namespace ARB {
@@ -65,7 +65,7 @@ class AClipboard : public QObject {
 		AClipboardDriver* pDriver = nullptr;
 		AClipboardConfig* pConfig = nullptr;
 
-		std::atomic<int> pExpireTime{A_CLIPBOARD_EXPIRE_TIME_DEFAULT};
+		std::atomic<int> pExpireTime{_A_CLIPBOARD_EXPIRE_TIME_DEFAULT};
 
 		explicit AClipboard(QObject* parent = nullptr);
 		virtual ~AClipboard(void);
