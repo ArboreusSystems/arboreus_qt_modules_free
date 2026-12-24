@@ -64,7 +64,32 @@ set(${A_PREFIX}_SOURCES_CPP
 	Driver/asharedriver.cpp
 )
 
-if(IOS)
+if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+
+	set(${A_PREFIX}_SOURCES_MACOS_HEADERS
+		Driver/MacOS/asharedrivermacos.h
+	)
+
+	set(${A_PREFIX}_SOURCES_MACOS_CPP
+		Driver/MacOS/asharedrivermacos.cpp
+	)
+
+	set(${A_PREFIX}_SOURCES_SWIFT
+		Driver/MacOS/asharemacos.swift
+	)
+
+	set(${A_PREFIX}_SOURCES
+		${${A_PREFIX}_SOURCES}
+		${${A_PREFIX}_SOURCES_MACOS_HEADERS}
+		${${A_PREFIX}_SOURCES_MACOS_CPP}
+	)
+
+	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
+		${${A_PREFIX}_DIR_ROOT}/Driver/MacOS
+	)
+
+elseif(IOS)
 
 	add_subdirectory(Driver/IOS/Extension)
 
@@ -91,31 +116,6 @@ if(IOS)
 	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
 		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
 		${${A_PREFIX}_DIR_ROOT}/Driver/IOS
-	)
-
-elseif(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-
-	set(${A_PREFIX}_SOURCES_MACOS_HEADERS
-		Driver/MacOS/asharedrivermacos.h
-	)
-
-	set(${A_PREFIX}_SOURCES_MACOS_CPP
-		Driver/MacOS/asharedrivermacos.cpp
-	)
-
-	set(${A_PREFIX}_SOURCES_SWIFT
-		Driver/MacOS/asharemacos.swift
-	)
-
-	set(${A_PREFIX}_SOURCES
-		${${A_PREFIX}_SOURCES}
-		${${A_PREFIX}_SOURCES_MACOS_HEADERS}
-		${${A_PREFIX}_SOURCES_MACOS_CPP}
-	)
-
-	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
-		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
-		${${A_PREFIX}_DIR_ROOT}/Driver/MacOS
 	)
 
 elseif(ANDROID)
