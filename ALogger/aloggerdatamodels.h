@@ -46,8 +46,8 @@ class ALoggerMessageModel {
 		const char* Author = _A_LOGGER_DEFAULT_STRING_UNDEFINED;
 		QByteArray ThreadID = {};
 		QByteArray Message = {};
-		const char* Function = "NoFunction";
-		const char* File = "NoFile";
+		QByteArray Function = "NoFunction";
+		QByteArray File = "NoFile";
 		int Line = 0;
 
 		explicit ALoggerMessageModel(void) {}

@@ -19,6 +19,7 @@
 #include <QDebug>
 #include <QList>
 #include <QDateTime>
+#include <QCoreApplication>
 
 // Android system inclides
 

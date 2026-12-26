@@ -17,7 +17,8 @@ using namespace ARB;
 ALogger* gLogger = nullptr;
 bool gLoggerInitiated = false;
 bool gLoggerStopping = false;
-QList<ARB::ALoggerMessageModel> gLoggerMessageCache = {};
+QList<ALoggerMessageModel> gLoggerMessageCache = {};
+QMutex gLoggerMutex;
 
 
 // -----------
@@ -73,9 +74,16 @@ ALogger::~ALogger(void) {
 
 ALogger& ALogger::mInstance(void) {
 
-	static ALogger oInstance;
-	gLogger = &oInstance;
-	return oInstance;
+	static ALogger* oInstance = []() {
+		gLogger = new ALogger;
+		qAddPostRoutine(
+			[]() {
+				delete gLogger;
+			}
+		);
+		return gLogger;
+	}();
+	return *oInstance;
 }
 
 
@@ -107,11 +115,15 @@ void ALogger::mMessageHandler(QtMsgType inType, const QMessageLogContext& inCont
 
 	ALoggerMessageModel oMessageModel = ALogger::mCreateModel(inType,inContext,inMessage);
 
-	if (gLoggerInitiated) {
-		gLogger->mWriteToLog(oMessageModel);
-	} else {
-		gLoggerMessageCache.append(oMessageModel);
+	{
+		QMutexLocker oLocker(&gLoggerMutex);
+		if (!gLoggerInitiated) {
+			gLoggerMessageCache.append(oMessageModel);
+			return;
+		}
 	}
+
+	gLogger->mWriteToLog(oMessageModel);
 }
 
 
@@ -133,14 +145,11 @@ ALoggerMessageModel ALogger::mCreateModel(QtMsgType inType, const QMessageLogCon
 	oMessageModel.ThreadID = oThreadIDValue.toUtf8();
 	oMessageModel.Message = inMessage.toUtf8();
 
-	QString oAuthorString = inMessage.left(3);
-	std::string oAuthor = oAuthorString.toStdString();
-	if (
-		oAuthor == _A_LOGGER_DEFAULT_STRING_USER ||
-		oAuthor == _A_LOGGER_DEFAULT_STRING_SYSTEM ||
-		oAuthor == _A_LOGGER_DEFAULT_STRING_NETWORK
-	) {
-		oMessageModel.Author = oAuthor.c_str();
+	QString oAuthor = inMessage.left(3);
+	if (oAuthor == QLatin1String(_A_LOGGER_DEFAULT_STRING_USER)) {
+		oMessageModel.Author = _A_LOGGER_DEFAULT_STRING_USER;
+	} else if (oAuthor == QLatin1String(_A_LOGGER_DEFAULT_STRING_NETWORK)) {
+		oMessageModel.Author = _A_LOGGER_DEFAULT_STRING_NETWORK;
 	} else {
 		oMessageModel.Author = _A_LOGGER_DEFAULT_STRING_SYSTEM;
 	}
@@ -179,14 +188,24 @@ void ALogger::mWriteToLog(ALoggerMessageModel inMessage) {
 
 void ALogger::slInitiated(void) {
 
-	for (int i = 0; i < gLoggerMessageCache.length(); i++) {
-		this->mWriteToLog(gLoggerMessageCache.at(i));
+	while (true) {
+
+		QList<ALoggerMessageModel> oMessages;
+		{
+			QMutexLocker oLocker(&gLoggerMutex);
+			if (gLoggerMessageCache.isEmpty()) {
+				gLoggerInitiated = true;
+				break;
+			}
+			oMessages.swap(gLoggerMessageCache);
+		}
+
+		for (int i = 0; i < oMessages.length(); i++) {
+			this->mWriteToLog(oMessages.at(i));
+		}
 	}
-	gLoggerMessageCache.clear();
-	gLoggerInitiated = true;
 
 	_A_DEBUG << "ALogger initiated";
 
 	emit sgInitiated();
 }
-
