@@ -8,17 +8,11 @@
  * */// --------------------------------------------------------------
 
 // Class header
-#include "aclipboard.h"
+#include <aclipboard.h>
 
-// Drivers
-#include <aclipboarddriver.h>
-#if defined(Q_OS_IOS)
-#include <aclipboarddriverios.h>
-#elif defined(Q_OS_ANDROID)
-#include <aclipboarddriverandroid.h>
-#elif defined(Q_OS_MACOS)
-#include <aclipboarddrivermacos.h>
-#endif
+// Private header
+#include <aclipboard_private.h>
+
 
 // Namespace
 using namespace ARB;

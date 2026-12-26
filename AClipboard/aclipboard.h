@@ -32,7 +32,7 @@
 // Namesapces
 namespace ARB {
 
-// Forward declarations (drivers are private to the library)
+// Classes
 class AClipboardDriver;
 
 // Class definitions

@@ -51,6 +51,7 @@ set(${A_PREFIX}_SOURCES_PRECOMPILED_HEADERS_PUBLIC
 set(${A_PREFIX}_SOURCES_HEADERS
 	${${A_PREFIX}_SOURCES_HEADERS}
 	aclipboardconfig.h
+	aclipboard_private.h
 	aclipboard.h
 	Driver/aclipboarddriver.h
 )
