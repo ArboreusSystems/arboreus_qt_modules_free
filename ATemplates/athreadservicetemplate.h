@@ -46,6 +46,7 @@ class AThreadServiceTemplate : public QObject {
 			QMutexLocker locker(&pMutex);
 			pSuspended = false;
 			pWaitCondition.wakeAll();
+			pStateCondition.wakeAll();
 		}
 
 		void mSuspend(void) {

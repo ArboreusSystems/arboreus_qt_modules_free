@@ -74,6 +74,13 @@ class AThreadTemplate : public QThread {
 						&AThreadServiceTemplate::slHandleStopping,
 						Qt::QueuedConnection
 					);
+					QMetaObject::invokeMethod(
+						pService.data(),
+						[this]() { this->quit(); },
+						Qt::QueuedConnection
+					);
+					this->wait();
+					return;
 				}
 			}
 
@@ -114,9 +121,6 @@ class AThreadTemplate : public QThread {
 		QPointer<TServiceTemplate> pService = nullptr;
 
 		void mConstruct(TServiceTemplate* inService) {
-
-			Q_ASSERT_X(inService != nullptr,"AThreadTemplate","inService must not be null");
-			Q_ASSERT_X(inService->parent() == nullptr,"AThreadTemplate","inService must not have a parent");
 
 			pService = inService;
 			pService->moveToThread(this);
