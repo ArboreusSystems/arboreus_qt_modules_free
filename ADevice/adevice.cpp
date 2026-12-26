@@ -16,6 +16,9 @@
 // Class header
 #include "adevice.h"
 
+// Private header
+#include <adevice_private.h>
+
 // Namespace
 using namespace ARB;
 
@@ -39,21 +42,21 @@ ADevice::ADevice(QObject* parent) : QObject(parent) {
 
 #if defined(Q_OS_IOS)
 	pPlatform = _A_ENUM_PLATFORM::IOS;
-	pNative = new ADeviceNativeIOS(this);
+	pDriver = new ADeviceDriverIOS(this);
 #elif defined(Q_OS_ANDROID)
 	pPlatform = _A_ENUM_PLATFORM::Android;
-	pNative = new ADeviceNativeAndroid(this);
+	pDriver = new ADeviceDriverAndroid(this);
 #elif defined(Q_OS_MACOS)
 	pPlatform = _A_ENUM_PLATFORM::MacOS;
-	pNative = new ADeviceNativeMacOS(this);
+	pDriver = new ADeviceDriverMacOS(this);
 #else
 	pPlatform = _A_ENUM_PLATFORM::Undefined;
-	pNative = new ADeviceNative(this);
+	pDriver = new ADeviceDriver(this);
 #endif
 
-	pKeyboard = new AKeyboard(this);
+	pKeyboard = new AKeyboard(pDriver,this);
 
-	_A_DEBUG << "ADevice created";
+	_A_DEBUG << "ADevice created with driver" << pDriver->pSignature;
 }
 
 
@@ -79,9 +82,9 @@ ADevice::~ADevice(void) {
 
 void ADevice::mInit(void) {
 
-	pNative->mInit();
-	pNative->mStatusBarStyle(pConfig->ADeviceConfig_StatusBarStyle());
-	pType = pNative->mType();
+	pDriver->mInit();
+	pDriver->mStatusBarStyle(pConfig->ADeviceConfig_StatusBarStyle());
+	pType = pDriver->mType();
 
 	_A_DEBUG << "ADevice initiated";
 
@@ -124,7 +127,7 @@ _A_ENUM_PLATFORM ADevice::mPlatform(void) {
 
 QString ADevice::mVendor(void) {
 
-	return pNative->mVendor();
+	return pDriver->mVendor();
 }
 
 
@@ -137,7 +140,20 @@ QString ADevice::mVendor(void) {
 
 QString ADevice::mBrand(void) {
 
-	return pNative->mBrand();
+	return pDriver->mBrand();
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Doc.
+*/
+
+QString ADevice::mUniqueId(void) {
+
+	return pDriver->mUniqueId();
 }
 
 
@@ -165,7 +181,7 @@ bool ADevice::mIsLandscape(void) {
 
 void ADevice::mStatusBarStyle(_A_ENUM_DEVICE_STATUS_BAR_STYLE inStyle) {
 
-	pNative->mStatusBarStyle(inStyle);
+	pDriver->mStatusBarStyle(inStyle);
 }
 
 

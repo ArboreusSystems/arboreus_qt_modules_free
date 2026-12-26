@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	ADevice library manifest, packed with consumer-rules.pro into
+	adevice.aar and linked into the application package libs/ folder by
+	fAddAndroidLibrary (ACMake AAndroid.cmake).
+	uses-sdk is required: without it the merger assumes API 1 and adds
+	legacy storage / phone permissions to the application.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	package="systems.arboreus.adevice">
+
+	<uses-sdk android:minSdkVersion="30" />
+
+</manifest>

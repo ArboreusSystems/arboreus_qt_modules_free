@@ -37,6 +37,8 @@ set(${A_PREFIX}_SOURCES_RESOURCES)
 set(${A_PREFIX}_INCLUDE_DIR_PUBLIC)
 set(${A_PREFIX}_INCLUDE_DIR_PRIVATE)
 
+set(${A_PREFIX}_TARGET_PROPERTIES)
+
 
 ## ----------------------------------------
 ## Library sources
@@ -49,11 +51,12 @@ set(${A_PREFIX}_SOURCES_PRECOMPILED_HEADERS_PUBLIC
 set(${A_PREFIX}_SOURCES_HEADERS
 	${${A_PREFIX}_SOURCES_HEADERS}
 	adevice.h
+	adevice_private.h
 	adeviceconfig.h
 	adevicedatamodels.h
 	adevicemetatypes.h
-	akeyboard.h
-	Native/adevicenative.h
+	Keyboard/akeyboard.h
+	Driver/adevicedriver.h
 	Enums/aenumdevicetype.h
 	Enums/aenumplatform.h
 	Enums/aenumstatusbarstyle.h
@@ -63,8 +66,8 @@ set(${A_PREFIX}_SOURCES_CPP
 	${${A_PREFIX}_SOURCES_CPP}
 	adevice.cpp
 	adevicemetatypes.cpp
-	akeyboard.cpp
-	Native/adevicenative.cpp
+	Keyboard/akeyboard.cpp
+	Driver/adevicedriver.cpp
 )
 
 set(${A_PREFIX}_SOURCES
@@ -80,7 +83,12 @@ set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
 	${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
 	${${A_PREFIX}_DIR_ROOT}
 	${${A_PREFIX}_DIR_ROOT}/Enums
-	${${A_PREFIX}_DIR_ROOT}/Native
+	${${A_PREFIX}_DIR_ROOT}/Keyboard
+)
+
+set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+	${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
+	${${A_PREFIX}_DIR_ROOT}/Driver
 )
 
 
@@ -89,42 +97,64 @@ set(${A_PREFIX}_INCLUDE_DIR_PUBLIC
 
 if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 
-	enable_language(OBJC OBJCXX Swift)
-
-	set(${A_PREFIX}_SOURCES_MACOS_OBJC_HEADERS
-		Native/adevicenativemacos.h
-		Native/adevicenativemacosprivate.h
+	set(${A_PREFIX}_SOURCES_MACOS_HEADERS
+		Driver/MacOS/adevicedrivermacos.h
 	)
 
-	set(${A_PREFIX}_SOURCES_MACOS_OBJC
-		Native/adevicenativemacos.mm
+	set(${A_PREFIX}_SOURCES_MACOS_CPP
+		Driver/MacOS/adevicedrivermacos.cpp
+	)
+
+	set(${A_PREFIX}_SOURCES_SWIFT
+		${${A_PREFIX}_DIR_ROOT}/Driver/MacOS/adevicedrivermacos.swift
 	)
 
 	set(${A_PREFIX}_SOURCES
 		${${A_PREFIX}_SOURCES}
-		${${A_PREFIX}_SOURCES_MACOS_OBJC_HEADERS}
-		${${A_PREFIX}_SOURCES_MACOS_OBJC}
+		${${A_PREFIX}_SOURCES_MACOS_HEADERS}
+		${${A_PREFIX}_SOURCES_MACOS_CPP}
+	)
+
+	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
+		${${A_PREFIX}_DIR_ROOT}/Driver/MacOS
+	)
+
+	set(${A_PREFIX}_TARGET_PROPERTIES
+		${${A_PREFIX}_TARGET_PROPERTIES}
+		A_SWIFT_SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
 	)
 
 endif()
 
 if(IOS)
 
-	enable_language(OBJC OBJCXX Swift)
-
-	set(${A_PREFIX}_SOURCES_IOS_OBJC_HEADERS
-		Native/adevicenativeios.h
-		Native/adevicenativeiosprivate.h
+	set(${A_PREFIX}_SOURCES_IOS_HEADERS
+		Driver/IOS/adevicedriverios.h
 	)
 
-	set(${A_PREFIX}_SOURCES_IOS_OBJC
-		Native/adevicenativeios.mm
+	set(${A_PREFIX}_SOURCES_IOS_CPP
+		Driver/IOS/adevicedriverios.cpp
+	)
+
+	set(${A_PREFIX}_SOURCES_SWIFT
+		${${A_PREFIX}_DIR_ROOT}/Driver/IOS/adevicedriverios.swift
 	)
 
 	set(${A_PREFIX}_SOURCES
 		${${A_PREFIX}_SOURCES}
-		${${A_PREFIX}_SOURCES_IOS_OBJC_HEADERS}
-		${${A_PREFIX}_SOURCES_IOS_OBJC}
+		${${A_PREFIX}_SOURCES_IOS_HEADERS}
+		${${A_PREFIX}_SOURCES_IOS_CPP}
+	)
+
+	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
+		${${A_PREFIX}_DIR_ROOT}/Driver/IOS
+	)
+
+	set(${A_PREFIX}_TARGET_PROPERTIES
+		${${A_PREFIX}_TARGET_PROPERTIES}
+		A_SWIFT_SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
 	)
 
 endif()
@@ -134,17 +164,26 @@ if(ANDROID)
 	set(QT_FORCE_CMP0156_TO_VALUE NEW)
 
 	set(${A_PREFIX}_SOURCES_ANDROID_HEADERS
-		Native/adevicenativeandroid.h
+		Driver/Android/adevicedriverandroid.h
 	)
 
 	set(${A_PREFIX}_SOURCES_ANDROID_CPP
-		Native/adevicenativeandroid.cpp
+		Driver/Android/adevicedriverandroid.cpp
 	)
+
+	set(${A_PREFIX}_ANDROID_JAVA_DIR Driver/Android/Java)
+	set(${A_PREFIX}_ANDROID_MANIFEST Driver/Android/AndroidManifest.xml)
+	set(${A_PREFIX}_ANDROID_PROGUARD Driver/Android/consumer-rules.pro)
 
 	set(${A_PREFIX}_SOURCES
 		${${A_PREFIX}_SOURCES}
 		${${A_PREFIX}_SOURCES_ANDROID_HEADERS}
 		${${A_PREFIX}_SOURCES_ANDROID_CPP}
+	)
+
+	set(${A_PREFIX}_INCLUDE_DIR_PRIVATE
+		${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
+		${${A_PREFIX}_DIR_ROOT}/Driver/Android
 	)
 
 endif()
@@ -159,15 +198,8 @@ find_package(Qt6 REQUIRED COMPONENTS Quick)
 qt_standard_project_setup(REQUIRES 6.8)
 qt_add_library(${A_NAME_TARGET} STATIC ${${A_PREFIX}_SOURCES})
 
-if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-
-	target_link_libraries(${A_NAME_TARGET}
-		PRIVATE
-			"-framework AppKit"
-			"-framework CoreFoundation"
-			"-framework IOKit"
-	)
-
+if(${A_PREFIX}_TARGET_PROPERTIES)
+	set_target_properties(${A_NAME_TARGET} PROPERTIES ${${A_PREFIX}_TARGET_PROPERTIES})
 endif()
 
 target_link_libraries(${A_NAME_TARGET}
@@ -186,6 +218,52 @@ target_include_directories(${A_NAME_TARGET}
 	PUBLIC ${${A_PREFIX}_INCLUDE_DIR_PUBLIC}
 	PRIVATE ${${A_PREFIX}_INCLUDE_DIR_PRIVATE}
 )
+
+if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+
+	fAddSwiftLibrary(
+		TARGET ${A_NAME_TARGET}
+		SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
+	)
+
+	target_link_libraries(${A_NAME_TARGET}
+		PRIVATE
+			"-framework Foundation"
+			"-framework IOKit"
+	)
+
+endif()
+
+if(IOS)
+
+	fAddSwiftLibrary(
+		TARGET ${A_NAME_TARGET}
+		SOURCES ${${A_PREFIX}_SOURCES_SWIFT}
+	)
+
+	target_link_libraries(${A_NAME_TARGET}
+		PRIVATE
+			"-framework Foundation"
+			"-framework UIKit"
+	)
+
+endif()
+
+if(ANDROID)
+
+	fAddAndroidLibrary(
+		TARGET ${A_NAME_TARGET}
+		JAVA_DIR ${${A_PREFIX}_ANDROID_JAVA_DIR}
+		MANIFEST ${${A_PREFIX}_ANDROID_MANIFEST}
+		PROGUARD ${${A_PREFIX}_ANDROID_PROGUARD}
+	)
+
+	file(GLOB_RECURSE ${A_PREFIX}_SOURCES_ANDROID_IDE CONFIGURE_DEPENDS Driver/Android/*)
+	list(FILTER ${A_PREFIX}_SOURCES_ANDROID_IDE EXCLUDE REGEX "/[.]|[.](cpp|h)$")
+	target_sources(${A_NAME_TARGET} PRIVATE ${${A_PREFIX}_SOURCES_ANDROID_IDE})
+	set_source_files_properties(${${A_PREFIX}_SOURCES_ANDROID_IDE} PROPERTIES HEADER_FILE_ONLY ON)
+
+endif()
 
 
 ## ----------------------------------------

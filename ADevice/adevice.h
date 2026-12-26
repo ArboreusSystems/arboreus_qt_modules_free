@@ -26,23 +26,7 @@
 #include <adevicedatamodels.h>
 #include <adevicemetatypes.h>
 #include <alogger.h>
-#include <adevicenative.h>
 #include <akeyboard.h>
-
-// MacOS includes
-#if defined(Q_OS_MACOS)
-#include <adevicenativemacos.h>
-#endif
-
-// iOS includes
-#ifdef Q_OS_IOS
-#include <adevicenativeios.h>
-#endif
-
-// Android includes
-#ifdef Q_OS_ANDROID
-#include <adevicenativeandroid.h>
-#endif
 
 // Constants and definitions
 
@@ -54,6 +38,7 @@ namespace ARB {
 
 // Classes
 class ABackend;
+class ADeviceDriver;
 
 // Class definitions
 class ADevice : public QObject {
@@ -76,6 +61,7 @@ class ADevice : public QObject {
 		_A_ENUM_PLATFORM mPlatform(void);
 		QString mVendor(void);
 		QString mBrand(void);
+		QString mUniqueId(void);
 		bool mIsLandscape(void);
 		void mStatusBarStyle(ARB::AEnumStatusBarStyle::AStatusBarStyle inStyle);		
 
@@ -90,7 +76,7 @@ class ADevice : public QObject {
 		ADeviceConfig* pConfig = nullptr;
 		_A_ENUM_DEVICE_TYPE pType = _A_ENUM_DEVICE_TYPE::Undefined;
 		_A_ENUM_PLATFORM pPlatform = _A_ENUM_PLATFORM::Undefined;
-		ADeviceNative* pNative = nullptr;
+		ADeviceDriver* pDriver = nullptr;
 
 	private slots:
 

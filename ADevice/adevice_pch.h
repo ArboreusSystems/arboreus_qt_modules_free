@@ -24,12 +24,6 @@
 #include <QInputMethod>
 #include <QByteArray>
 
-// MacOS includes
-#if defined(Q_OS_MACOS)
-#include <sys/types.h>
-#include <sys/sysctl.h>
-#endif
-
 // Android includes
 #if defined(Q_OS_ANDROID)
 #include <QJniObject>

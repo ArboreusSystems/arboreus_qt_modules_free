@@ -1,6 +1,6 @@
 // ----------------------------------------------------------
 /*!
-	\headerfile ADeviceNative
+	\headerfile ADeviceDriver
 	\title
 	\brief Template file wizard/classes/cpp/file.h
 
@@ -12,8 +12,8 @@
 	\endlist
 */
 // ----------------------------------------------------------
-#ifndef ADEVICENATIVE_H
-#define ADEVICENATIVE_H
+#ifndef ADEVICEDRIVER_H
+#define ADEVICEDRIVER_H
 
 // Precompiled includes
 #include <adevice_pch.h>
@@ -32,14 +32,16 @@
 namespace ARB {
 
 // Class definitions
-class ADeviceNative : public QObject {
+class ADeviceDriver : public QObject {
 
 	Q_OBJECT
 
 	public:
 
-		explicit ADeviceNative(QObject *parent = nullptr);
-		virtual ~ADeviceNative(void);
+		QString pSignature = QStringLiteral("default");
+
+		explicit ADeviceDriver(QObject* parent = nullptr);
+		virtual ~ADeviceDriver(void);
 
 		virtual void mInit(void);
 
@@ -47,8 +49,10 @@ class ADeviceNative : public QObject {
 		virtual void mStatusBarStyle(_A_ENUM_DEVICE_STATUS_BAR_STYLE inStyle);
 		virtual QString mVendor(void);
 		virtual QString mBrand(void);
+		virtual QString mUniqueId(void);
+		virtual double mKeyboardHeight(void);
 };
 
 } // namespace ARB
 
-#endif // ADEVICENATIVE_H
+#endif // ADEVICEDRIVER_H

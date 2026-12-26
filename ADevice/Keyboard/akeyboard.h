@@ -1,6 +1,6 @@
 // ----------------------------------------------------------
 /*!
-	\headerfile ADeviceNativeMacOS
+	\headerfile AKeyboard
 	\title
 	\brief Template file wizard/classes/cpp/file.h
 
@@ -8,12 +8,12 @@
 	\li @notice Template file classes/file.h
 	\li @copyright Arboreus (http://arboreus.systems)
 	\li @author Alexandr Kirilov (http://alexandr.kirilov.me)
-	\li @created 14/10/2026 at 18:11:48
+	\li @created 09/07/2026 at 20:41:40
 	\endlist
 */
 // ----------------------------------------------------------
-#ifndef ADEVICENATIVEMACOS_H
-#define ADEVICENATIVEMACOS_H
+#ifndef AKEYBOARD_H
+#define AKEYBOARD_H
 
 // Precompiled includes
 #include <adevice_pch.h>
@@ -22,29 +22,34 @@
 
 // Application includes
 #include <alogger.h>
-#include <adevicenative.h>
 
 // Constants and definitions
 
 // Namespace
 namespace ARB {
 
+// Classes
+class ADeviceDriver;
+
 // Class definitions
-class ADeviceNativeMacOS : public ADeviceNative {
+class AKeyboard : public QObject {
 
 	Q_OBJECT
 
 	public:
 
-		explicit ADeviceNativeMacOS(QObject* parent = nullptr);
-		virtual ~ADeviceNativeMacOS(void);
+		explicit AKeyboard(ADeviceDriver* inDriver,QObject* parent = nullptr);
+		virtual ~AKeyboard(void);
 
-		void mInit(void) override;
+	public slots:
 
-		QString mVendor(void) override;
-		QString mBrand(void) override;
+		double mHeight(void);
+
+	private:
+
+		ADeviceDriver* pDriver = nullptr;
 };
 
 } // namespace ARB
 
-#endif // ADEVICENATIVEMACOS_H
+#endif // AKEYBOARD_H
